@@ -1,6 +1,7 @@
 import DashboardSidebar from "../DashboardSidebar";
 import MobileHeader from "../MobileHeader";
 import { UnsavedChangesProvider } from "./UnsavedChangesGuard";
+import { SidebarFrame } from "./SidebarState";
 
 // The page area is square; these overlays paint the frame color around a
 // quarter-circle of radius --radius-dashboard at each corner, so it still
@@ -15,23 +16,23 @@ const CORNER_OVERLAYS = [
 ];
 
 const DashboardWrapper = ({
-  railFit,
+  sidebarExpanded,
   children,
 }: {
-  // The desktop rail's last measured fit (lib/railFit.ts)
-  railFit: number | null;
+  // The desktop sidebar's remembered state (lib/sidebarState.ts)
+  sidebarExpanded: boolean;
   children: React.ReactNode;
 }) => {
   return (
     // The guard wraps the navs too, so their links and Back button ask
     // before leaving a requisition form with unsaved input
     <UnsavedChangesProvider>
-      <div className="min-h-screen bg-red-950">
+      <SidebarFrame initialExpanded={sidebarExpanded}>
         {/* Mobile header handles screens below lg */}
         <MobileHeader />
 
         {/* Desktop sidebar handles lg screens */}
-        <DashboardSidebar railFit={railFit} />
+        <DashboardSidebar />
 
         <div
           id="dashboard-wrapper"
@@ -46,7 +47,7 @@ const DashboardWrapper = ({
             className={`pointer-events-none fixed size-(--radius-dashboard) ${corner}`}
           />
         ))}
-      </div>
+      </SidebarFrame>
     </UnsavedChangesProvider>
   );
 };

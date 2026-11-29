@@ -11,10 +11,6 @@ export const publicConfig = {
   // local builds, which then never offer an update.
   appVersion: trimmed(process.env.NEXT_PUBLIC_APP_VERSION),
 
-  // The organization's OneDrive (SharePoint "-my") URL for the app launcher.
-  // Optional: the OneDrive tile is hidden while unset.
-  oneDriveUrl: trimmed(process.env.NEXT_PUBLIC_ONEDRIVE_URL),
-
   // The staff email domain, used only as an input placeholder hint
   emailPlaceholder: `name@${trimmed(process.env.NEXT_PUBLIC_EMAIL_DOMAIN) ?? "example.com"}`,
 };

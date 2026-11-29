@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-
-import DashboardBrand from "./DashboardBrand";
-import UserDropdown from "./UserDropDown";
-import { ChevronLeft, LucideIcon } from "lucide-react";
+import { ChevronLeft, ExternalLink, LucideIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import ClientPortal from "./ClientPortal";
 import { useLayoutEffect, useRef, useState } from "react";
-import SidebarMoreMenu from "./SidebarMoreMenu";
+import ClientPortal from "./ClientPortal";
+import HotpointMark from "./HotpointMark";
+import UserDropdown from "./UserDropDown";
+import {
+  SidebarCollapsedIcon,
+  SidebarExpandedIcon,
+} from "./SidebarToggleIcons";
 import { useConfirmLeave } from "./Dashboard/UnsavedChangesGuard";
+import { useSidebarState } from "./Dashboard/SidebarState";
 import { useUser } from "@/context/UserContext";
 import {
   DashboardNavItem,
@@ -18,152 +21,137 @@ import {
   getDashboardNavGroups,
   isNavItemActive,
 } from "@/lib/dashboardNav";
-import { saveRailFit, visibleRailItems } from "@/lib/railFit";
 
-const RAIL_ITEM_CLASS =
-  "group flex w-full shrink-0 flex-col items-center justify-center gap-1 rounded-surface py-2 text-[11px] leading-tight font-semibold transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-white/80 active:scale-95";
+const FOCUS_RING =
+  "outline-none focus-visible:ring-2 focus-visible:ring-white/80";
 
-const railItemClass = (highlighted: boolean) =>
-  `${RAIL_ITEM_CLASS} ${
-    highlighted
-      ? "bg-white text-red-950 shadow-md"
-      : "text-white/75 hover:bg-white/10 hover:text-white"
+// A soft white tint for the current page, a fainter one on hover
+const rowClass = (isActive: boolean, expanded: boolean) =>
+  `rounded-control flex min-h-10 w-full min-w-0 items-center gap-3 text-left text-[13px] transition-colors ${FOCUS_RING} ${
+    expanded ? "px-3 py-2" : "justify-center"
+  } ${
+    isActive
+      ? "bg-white/15 font-semibold text-white"
+      : "font-medium text-white/75 hover:bg-white/10 hover:text-white"
   }`;
 
-// Matches the list's gap-1.5
-const RAIL_GAP_PX = 6;
-
-// Shown over the still-hidden list on a browser's first visit, until the
-// rail has measured how many items fit. Each placeholder is built like a
-// rail item (same classes, a one-line label) so it has the same height, and
-// the column wraps, so a placeholder that would be cut off at the bottom
-// moves into a clipped second column instead.
-const RailSkeleton = ({ count }: { count: number }) => (
-  <div
-    aria-hidden="true"
-    className="pointer-events-none absolute inset-0 flex flex-col flex-wrap gap-x-4 gap-y-1.5 overflow-hidden"
-  >
-    {Array.from({ length: count }, (_, index) => (
-      <div key={index} className={`${RAIL_ITEM_CLASS} animate-pulse`}>
-        <span className="rounded-compact h-5 w-5 bg-white/15" />
-        <span className="w-10 rounded-full bg-white/15">&nbsp;</span>
-      </div>
-    ))}
-  </div>
-);
-
-const DashboardSidebar = ({ railFit }: { railFit: number | null }) => {
+// Desktop only (from the custom breakpoint): expanded, with the logo, group
+// headings and labelled rows, or collapsed to an icon rail whose labels are
+// tooltips. Its width is --spacing-dashboard-sidebar, which SidebarFrame
+// switches with it, so the page area moves over. The nav scrolls when the
+// window is too short; Guidelines, Back and the user menu stay pinned below.
+const DashboardSidebar = () => {
   const pathname = usePathname();
-
   const router = useRouter();
-
   const roles = useUser().roles;
+  const { expanded, setExpanded } = useSidebarState();
 
   // The browser's own Back button isn't guarded, but this one is
   const confirmLeave = useConfirmLeave();
 
-  // Every page in the rail, Guidelines last as the first to overflow
-  const items = [
-    ...getDashboardNavGroups(roles).flatMap((group) => group.items),
-    GUIDELINES_NAV_ITEM,
-  ];
+  const groups = getDashboardNavGroups(roles);
 
-  // How many slots fit the rail's height; when not every item fits, More
-  // takes the last slot. The server renders with the count the last visit
-  // measured (railFit, from a cookie - see lib/railFit.ts), so the rail
-  // arrives already split and hydration changes nothing. Without one (a
-  // browser's first visit) it can't know the window height, so the list
-  // stays hidden until measured rather than show items that then jump into
-  // More.
-  const [fits, setFits] = useState<number | null>(railFit);
-  const spaceRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  const itemHeightRef = useRef(0);
-  const itemCount = items.length;
-
-  useLayoutEffect(() => {
-    const space = spaceRef.current;
-    if (!space) return;
-
-    const measure = () => {
-      // Every rail item has the same height; remember it for when none show
-      const firstItem = listRef.current?.firstElementChild as HTMLElement;
-      if (firstItem) itemHeightRef.current = firstItem.offsetHeight;
-      const itemHeight = itemHeightRef.current;
-      if (!itemHeight) return;
-
-      const measured = Math.floor(
-        (space.clientHeight + RAIL_GAP_PX) / (itemHeight + RAIL_GAP_PX),
-      );
-      setFits((previous) => {
-        if (previous !== measured) saveRailFit(measured);
-        return measured;
-      });
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(space);
-    return () => observer.disconnect();
-  }, [itemCount]);
-
-  const visibleCount =
-    fits === null ? itemCount : visibleRailItems(fits, itemCount);
-  const visibleItems = items.slice(0, visibleCount);
-  const overflowItems = items.slice(visibleCount);
+  const { navRef, navSpacing } = useScrollbarRoom();
 
   return (
-    <aside className="custom:flex w-dashboard-sidebar fixed top-1 bottom-1 left-0 z-50 hidden flex-col items-center pt-0 pb-2">
-      {/* Brand (Icon Only) */}
-      <DashboardBrand />
+    <aside className="custom:flex w-dashboard-sidebar fixed top-0 bottom-0 left-0 z-50 hidden flex-col pb-2">
+      {/* Logo and the expand/collapse toggle */}
+      <div
+        className={`flex shrink-0 ${
+          expanded
+            ? "h-16 items-center justify-between gap-2 pr-3 pl-5"
+            : "flex-col items-center gap-1 pt-3 pb-1"
+        }`}
+      >
+        <Link
+          href={HOME_NAV_ITEM.href}
+          aria-label={expanded ? undefined : "Apps Hub home"}
+          className={`rounded-control flex min-w-0 items-center gap-2 ${FOCUS_RING} ${expanded ? "" : "p-2"}`}
+        >
+          <HotpointMark fill="#fff" className="h-6.5 w-6.5 shrink-0" />
+          {expanded && (
+            <span className="flex min-w-0 flex-col gap-px leading-none">
+              <span className="truncate text-[14px] font-semibold text-white">
+                Apps Hub
+              </span>
+              <span className="truncate text-[11px] text-white/55">
+                Hotpoint Appliances
+              </span>
+            </span>
+          )}
+        </Link>
+
+        <SidebarToggle
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
+        />
+      </div>
 
       <nav
+        ref={navRef}
         aria-label="Main"
-        className="mt-1 mb-2 flex min-h-0 w-full flex-1 flex-col gap-1.5 overflow-hidden px-2"
+        // The scrollbar's gutter comes out of the right spacing so the rows
+        // line up with the pinned ones below (see useScrollbarRoom). mr-1 +
+        // pr-0.5 fit our 6px bar, the server's guess until it's measured.
+        style={navSpacing}
+        className="small-scrollbar sidebar-scrollbar mr-1 flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain py-2 pr-0.5 pl-3"
       >
-        <RailLink
+        <SidebarLink
           item={HOME_NAV_ITEM}
           isActive={isNavItemActive(HOME_NAV_ITEM, pathname)}
+          expanded={expanded}
         />
-        <div aria-hidden="true" className="mx-3 my-0.5 h-px bg-white/10" />
 
-        {/* Measured: the space left under Home */}
-        <div ref={spaceRef} className="relative flex min-h-0 flex-1 flex-col">
-          {fits === null && <RailSkeleton count={itemCount + 1} />}
-          <ul
-            ref={listRef}
-            className={`flex flex-col gap-1.5 ${fits === null ? "invisible" : ""}`}
-          >
-            {visibleItems.map((item) => (
-              <li key={item.key}>
-                <RailLink
-                  item={item}
-                  isActive={isNavItemActive(item, pathname)}
-                />
-              </li>
-            ))}
-            {overflowItems.length > 0 && (
-              <li>
-                <SidebarMoreMenu
-                  items={overflowItems}
-                  pathname={pathname}
-                  buttonClassName={railItemClass}
-                />
-              </li>
+        {groups.map((group) => (
+          <section key={group.key} aria-labelledby={`sidebar-${group.key}`}>
+            <h2
+              id={`sidebar-${group.key}`}
+              className={
+                expanded
+                  ? "mb-1.5 truncate px-3 text-[10px] font-bold tracking-[0.14em] text-white/50 uppercase"
+                  : "sr-only"
+              }
+            >
+              {group.label}
+            </h2>
+            {/* Collapsed: a short rule stands in for the heading */}
+            {!expanded && (
+              <div
+                aria-hidden="true"
+                className="mx-auto mb-2 h-px w-6 bg-white/15"
+              />
             )}
-          </ul>
-        </div>
+            <ul className="flex flex-col gap-1">
+              {group.items.map((item) => (
+                <li key={item.key}>
+                  <SidebarLink
+                    item={item}
+                    isActive={isNavItemActive(item, pathname)}
+                    expanded={expanded}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </nav>
 
-      {/* Back and the user menu at the bottom */}
-      <div className="flex w-full flex-col items-center justify-center gap-1.5 px-2">
-        <RailButton
-          label="Back"
-          tooltip="Go Back"
-          Icon={ChevronLeft}
-          handleClick={() => confirmLeave(() => router.back())}
+      {/* Pinned: Guidelines (a new tab), Back and the user menu */}
+      <div className="mx-3 flex shrink-0 flex-col gap-1 border-t border-white/10 pt-2">
+        <SidebarLink
+          item={GUIDELINES_NAV_ITEM}
+          isActive={false}
+          expanded={expanded}
         />
-        <UserDropdown direction="up" />
+        <SidebarButton
+          label="Back"
+          Icon={ChevronLeft}
+          expanded={expanded}
+          onClick={() => confirmLeave(() => router.back())}
+        />
+        <div className={`mt-1 flex ${expanded ? "" : "justify-center"}`}>
+          <UserDropdown variant="sidebar" expanded={expanded} />
+        </div>
       </div>
     </aside>
   );
@@ -171,9 +159,46 @@ const DashboardSidebar = ({ railFit }: { railFit: number | null }) => {
 
 export default DashboardSidebar;
 
-// Hover/focus tooltip with the item's full name, portaled out of the rail's
-// overflow clip
-const useRailTooltip = () => {
+// The nav's rows should end 12px from the sidebar's right edge, like the
+// pinned rows below (mx-3), with the reserved scrollbar gutter inside that.
+// Its width depends on the browser and OS: our 6px bar (Chromium, Safari
+// with a mouse), Firefox's thin bar, or nothing where scrollbars float over
+// the content (Firefox on Windows 11, macOS trackpads, touch screens). So
+// it's measured, and the margin (up to 4px, keeping the bar off the page
+// area) and padding take what's left. Re-measured on resize, since zoom
+// changes Firefox's bar width in CSS pixels.
+const ROW_INSET_PX = 12;
+const MAX_MARGIN_PX = 4;
+
+const useScrollbarRoom = () => {
+  const navRef = useRef<HTMLElement>(null);
+  const [gutter, setGutter] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const measure = () => setGutter(nav.offsetWidth - nav.clientWidth);
+    measure();
+    // Chromium doesn't report a scrollbar change on the scroller itself, but
+    // the first row's width follows the room left inside it
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    if (nav.firstElementChild) observer.observe(nav.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+
+  if (gutter === null) return { navRef, navSpacing: undefined };
+  const room = Math.max(ROW_INSET_PX - gutter, 0);
+  const marginRight = Math.min(MAX_MARGIN_PX, room);
+  return {
+    navRef,
+    navSpacing: { marginRight, paddingRight: room - marginRight },
+  };
+};
+
+// Collapsed rail only: the label on hover and keyboard focus, at the row's
+// right-edge midpoint, portaled so the nav's scroller can't clip it
+const useRailTooltip = (enabled: boolean) => {
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(
     null,
   );
@@ -194,7 +219,9 @@ const useRailTooltip = () => {
       },
       onBlur: hide,
     },
+    hide,
     renderTooltip: (text: string) =>
+      enabled &&
       coords && (
         <ClientPortal>
           <div
@@ -205,7 +232,7 @@ const useRailTooltip = () => {
             <div className="rounded-compact relative bg-neutral-900 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-lg">
               {text}
 
-              {/* Tooltip Tail/Arrow pointing left */}
+              {/* Tail pointing left */}
               <div className="absolute top-1/2 -left-1 h-2.5 w-2.5 -translate-y-1/2 rotate-45 rounded-sm bg-neutral-900" />
             </div>
           </div>
@@ -214,62 +241,133 @@ const useRailTooltip = () => {
   };
 };
 
-const RailLink = ({
+const SidebarLink = ({
   item,
   isActive,
+  expanded,
 }: {
   item: DashboardNavItem;
   isActive: boolean;
+  expanded: boolean;
 }) => {
-  const { handlers, renderTooltip } = useRailTooltip();
+  const { handlers, hide, renderTooltip } = useRailTooltip(!expanded);
+  const fullLabel = item.external
+    ? `${item.label} (opens in a new tab)`
+    : item.label;
 
   return (
     <>
       <Link
         href={item.href}
-        aria-label={
-          item.external ? `${item.label} (opens in a new tab)` : item.label
-        }
+        // Collapsed, the label is only in the tooltip
+        aria-label={expanded ? undefined : fullLabel}
         aria-current={isActive ? "page" : undefined}
         target={item.external ? "_blank" : undefined}
         rel={item.external ? "noopener noreferrer" : undefined}
         {...handlers}
-        className={railItemClass(isActive)}
+        onClick={hide}
+        className={rowClass(isActive, expanded)}
       >
-        <item.Icon className="h-5 w-5" />
-        <span className="max-w-full truncate px-1">{item.shortLabel}</span>
+        <item.Icon
+          aria-hidden="true"
+          className="h-4.5 w-4.5 shrink-0"
+          strokeWidth={isActive ? 2.25 : 2}
+        />
+        {expanded && (
+          <>
+            <span className="flex-1 truncate">{item.label}</span>
+            {item.external && (
+              <>
+                <ExternalLink
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 text-white/45"
+                />
+                <span className="sr-only">(opens in a new tab)</span>
+              </>
+            )}
+          </>
+        )}
       </Link>
       {renderTooltip(item.label)}
     </>
   );
 };
 
-const RailButton = ({
+const SidebarButton = ({
   label,
-  tooltip,
   Icon,
-  handleClick,
+  expanded,
+  onClick,
 }: {
   label: string;
-  tooltip: string;
   Icon: LucideIcon;
-  handleClick: () => void;
+  expanded: boolean;
+  onClick: () => void;
 }) => {
-  const { handlers, renderTooltip } = useRailTooltip();
+  const { handlers, hide, renderTooltip } = useRailTooltip(!expanded);
 
   return (
     <>
       <button
         type="button"
-        aria-label={tooltip}
-        onClick={handleClick}
+        aria-label={expanded ? undefined : label}
         {...handlers}
-        className={railItemClass(false)}
+        onClick={() => {
+          hide();
+          onClick();
+        }}
+        className={rowClass(false, expanded)}
       >
-        <Icon className="h-5 w-5" />
-        <span>{label}</span>
+        <Icon aria-hidden="true" className="h-4.5 w-4.5 shrink-0" />
+        {expanded && <span className="flex-1 truncate">{label}</span>}
       </button>
-      {renderTooltip(tooltip)}
+      {renderTooltip(label)}
     </>
+  );
+};
+
+// Expand / collapse. The sidebar resizes instantly, so the button jumps with
+// it; transition-none stops its hover background fading in at the new spot.
+const SidebarToggle = ({
+  expanded,
+  onToggle,
+}: {
+  expanded: boolean;
+  onToggle: () => void;
+}) => {
+  const [showTip, setShowTip] = useState(false);
+  const label = expanded ? "Collapse sidebar" : "Expand sidebar";
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          setShowTip(false);
+          onToggle();
+        }}
+        onMouseEnter={() => setShowTip(true)}
+        onMouseLeave={() => setShowTip(false)}
+        onFocus={(e) => {
+          if (e.currentTarget.matches(":focus-visible")) setShowTip(true);
+        }}
+        onBlur={() => setShowTip(false)}
+        aria-label={label}
+        aria-expanded={expanded}
+        aria-keyshortcuts="Shift+S"
+        className={`rounded-control p-2 text-white/75 transition-none hover:bg-white/10 hover:text-white ${FOCUS_RING}`}
+      >
+        {expanded ? <SidebarExpandedIcon /> : <SidebarCollapsedIcon />}
+      </button>
+
+      {showTip && (
+        <span
+          aria-hidden="true"
+          className="rounded-compact pointer-events-none absolute top-1/2 left-full z-10 ml-2 -translate-y-1/2 bg-neutral-900 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-lg"
+        >
+          {expanded ? "Collapse" : "Expand"} · Shift + S
+        </span>
+      )}
+    </div>
   );
 };

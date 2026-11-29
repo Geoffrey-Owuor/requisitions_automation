@@ -8,6 +8,8 @@ type PageShellProps = {
   width?: "wide" | "narrow";
   /** Login returns to the current page (path + query) instead of /dashboard. */
   loginReturnsHere?: boolean;
+  /** The visitor has a session: the header offers the dashboard, not Login. */
+  signedIn?: boolean;
 };
 
 /**
@@ -20,6 +22,7 @@ const PageShell = ({
   children,
   width = "wide",
   loginReturnsHere = false,
+  signedIn = false,
 }: PageShellProps) => {
   return (
     <div className="layout-scrollbar bg-canvas selection:bg-brand-100 selection:text-brand-900 h-screen text-slate-900">
@@ -33,7 +36,7 @@ const PageShell = ({
           <div className="hero-grid absolute inset-x-0 top-0 h-[60vh]" />
         </div>
 
-        <Header loginReturnsHere={loginReturnsHere} />
+        <Header loginReturnsHere={loginReturnsHere} signedIn={signedIn} />
 
         <main
           className={`relative z-10 mx-auto flex w-full flex-1 flex-col px-4 ${

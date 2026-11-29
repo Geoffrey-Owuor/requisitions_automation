@@ -55,8 +55,10 @@
   /* Desktop dashboard frame: the sidebar column, the gap around the page
      area, and the page area's corner radius. The sidebar and DashboardWrapper
      (page area and corner overlays) size themselves from these, so they
-     can't drift apart. */
-  --spacing-dashboard-sidebar: 5rem;
+     can't drift apart. The sidebar width is the expanded one; SidebarFrame
+     (components/Dashboard/SidebarState.tsx) sets it to 4.75rem while the
+     sidebar is collapsed to its icon rail. */
+  --spacing-dashboard-sidebar: 16rem;
   --spacing-dashboard-gap: 0.5rem;
   --radius-dashboard: 1rem;
 }
@@ -217,6 +219,40 @@ html {
     .app-scrollbars *::-webkit-scrollbar-button,
     .small-scrollbar::-webkit-scrollbar-button {
       display: none;
+    }
+  }
+}
+
+/* The desktop sidebar's nav (components/DashboardSidebar.tsx): a thin bar
+   whose thumb is the sidebar's red lightened with white, not the grey used on
+   white surfaces. The gutter is always reserved (scrollbar-gutter: stable),
+   and the sidebar measures it and gives up the same width from the nav's
+   right spacing (useScrollbarRoom), so its rows line up with the pinned rows
+   below whether the bar is ours, Firefox's, or a floating one that takes
+   no room. */
+.sidebar-scrollbar {
+  --sidebar-thumb: color-mix(in oklab, var(--color-red-950), white 25%);
+  --sidebar-thumb-hover: color-mix(in oklab, var(--color-red-950), white 38%);
+  --sidebar-thumb-active: color-mix(in oklab, var(--color-red-950), white 50%);
+  scrollbar-gutter: stable;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .small-scrollbar.sidebar-scrollbar {
+    scrollbar-color: var(--sidebar-thumb) transparent;
+  }
+}
+
+@supports selector(::-webkit-scrollbar) {
+  @media (hover: hover) and (pointer: fine) {
+    .small-scrollbar.sidebar-scrollbar::-webkit-scrollbar-thumb {
+      background-color: var(--sidebar-thumb);
+    }
+    .small-scrollbar.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+      background-color: var(--sidebar-thumb-hover);
+    }
+    .small-scrollbar.sidebar-scrollbar::-webkit-scrollbar-thumb:active {
+      background-color: var(--sidebar-thumb-active);
     }
   }
 }

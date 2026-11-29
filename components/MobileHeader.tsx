@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import DashboardBrand from "./DashboardBrand";
+import HotpointMark from "./HotpointMark";
 import Brand from "./Brand";
 import UserDropdown from "./UserDropDown";
 import { Menu, X, CircleQuestionMark, ExternalLink } from "lucide-react";
@@ -134,7 +134,7 @@ const MobileHeader = () => {
 
       {/* Top Header - Sits directly on the red-950 background */}
       <header className="custom:hidden fixed top-0 right-0 left-0 z-40 flex h-16 items-center justify-between px-4">
-        {/* Left Side: Menu Toggle + Icon Brand */}
+        {/* Left Side: Menu Toggle + the logo (home) */}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -146,7 +146,13 @@ const MobileHeader = () => {
           >
             <Menu size={24} />
           </button>
-          <DashboardBrand />
+          <Link
+            href={HOME_NAV_ITEM.href}
+            aria-label="Apps Hub home"
+            className="rounded-control p-2 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/80"
+          >
+            <HotpointMark fill="#fff" className="h-6.5 w-6.5" />
+          </Link>
         </div>
 
         {/* Right Side: User Dropdown and Guidelines Link */}
@@ -160,7 +166,7 @@ const MobileHeader = () => {
           >
             <CircleQuestionMark className="h-5 w-5" />
           </Link>
-          <UserDropdown direction="down" />
+          <UserDropdown variant="header" />
         </div>
       </header>
     </>

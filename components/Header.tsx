@@ -16,8 +16,12 @@ const homeNavItems = [
 
 const Header = ({
   loginReturnsHere = false,
+  signedIn = false,
 }: {
   loginReturnsHere?: boolean;
+  // Only pages that check the session pass it (the public 404); the others
+  // are never shown to a signed-in visitor (proxy.ts) or show Dashboard
+  signedIn?: boolean;
 }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -46,7 +50,17 @@ const Header = ({
           <Brand showText={true} />
 
           <nav className="flex items-center gap-1.5">
-            {!onGuidelines && !onLogin && (
+            {signedIn && !onGuidelines && (
+              <Link
+                href="/dashboard"
+                className="rounded-control hover:bg-brand-50 hover:text-brand-700 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 transition-colors"
+              >
+                <CircleGauge size={14} />
+                <span>Dashboard</span>
+              </Link>
+            )}
+
+            {!signedIn && !onGuidelines && !onLogin && (
               <form
                 action="/login"
                 method="GET"
