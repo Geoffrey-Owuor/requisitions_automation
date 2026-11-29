@@ -1,6 +1,9 @@
 import { cookies } from "next/headers";
 import { SessionPayload } from "@/lib/session";
-import { RAIL_FIT_COOKIE, parseRailFit } from "@/lib/railFit";
+import {
+  SIDEBAR_EXPANDED_COOKIE,
+  parseSidebarExpanded,
+} from "@/lib/sidebarState";
 import { UserProvider } from "@/context/UserContext";
 import DashboardWrapper from "./DashboardWrapper";
 import UserSessionWrapper from "./UserSessionWrapper";
@@ -25,7 +28,9 @@ const AuthenticatedShell = async ({
     getApproverMemberships(),
     cookies(),
   ]);
-  const railFit = parseRailFit(cookieStore.get(RAIL_FIT_COOKIE)?.value);
+  const sidebarExpanded = parseSidebarExpanded(
+    cookieStore.get(SIDEBAR_EXPANDED_COOKIE)?.value,
+  );
 
   // Construct user object properties mapped directly out of our session schema
   const userObject = {
@@ -44,7 +49,9 @@ const AuthenticatedShell = async ({
   return (
     <UserProvider user={userObject}>
       <UserSessionWrapper user={sessionObject}>
-        <DashboardWrapper railFit={railFit}>{children}</DashboardWrapper>
+        <DashboardWrapper sidebarExpanded={sidebarExpanded}>
+          {children}
+        </DashboardWrapper>
       </UserSessionWrapper>
     </UserProvider>
   );

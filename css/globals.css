@@ -55,8 +55,10 @@
   /* Desktop dashboard frame: the sidebar column, the gap around the page
      area, and the page area's corner radius. The sidebar and DashboardWrapper
      (page area and corner overlays) size themselves from these, so they
-     can't drift apart. */
-  --spacing-dashboard-sidebar: 5rem;
+     can't drift apart. The sidebar width is the expanded one; SidebarFrame
+     (components/Dashboard/SidebarState.tsx) sets it to 4.75rem while the
+     sidebar is collapsed to its icon rail. */
+  --spacing-dashboard-sidebar: 16rem;
   --spacing-dashboard-gap: 0.5rem;
   --radius-dashboard: 1rem;
 }

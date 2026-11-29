@@ -12,22 +12,18 @@ import { REPORTS_PAGE, canViewReports } from "@/lib/reports/definitions";
 import { ANALYTICS_PAGE, canViewAnalytics } from "@/lib/analytics/definitions";
 import { SETTINGS_PAGE, canManageSettings } from "@/lib/configAdmin";
 
-// The dashboard navigation shared by the desktop rail (DashboardSidebar) and
-// the mobile drawer (MobileHeader), so the two can't drift apart.
+// The dashboard navigation shared by the desktop sidebar (DashboardSidebar)
+// and the mobile drawer (MobileHeader), so the two can't drift apart.
 
 export type DashboardNavItem = {
   key: string;
   href: string;
   label: string;
-  // Fits the 64px desktop rail; the tooltip shows the full label
-  shortLabel: string;
   Icon: LucideIcon;
   // Path prefix the item is active under (defaults to href)
   activePath?: string;
   // Opens in a new tab, outside the dashboard
   external?: boolean;
-  // Extra words the app menu's search matches (lowercase)
-  keywords?: string[];
 };
 
 export type DashboardNavGroup = {
@@ -40,19 +36,15 @@ export const HOME_NAV_ITEM: DashboardNavItem = {
   key: "home",
   href: "/dashboard",
   label: "Home",
-  shortLabel: "Home",
   Icon: HousePlug,
-  keywords: ["dashboard", "start", "overview"],
 };
 
 export const GUIDELINES_NAV_ITEM: DashboardNavItem = {
   key: "guidelines",
   href: "/guidelines/travel",
   label: "Guidelines",
-  shortLabel: "Guides",
   Icon: CircleQuestionMark,
   external: true,
-  keywords: ["help", "policy", "guide", "how to"],
 };
 
 // A requisition is active on its whole type area: the tables, the new form
@@ -60,18 +52,14 @@ export const GUIDELINES_NAV_ITEM: DashboardNavItem = {
 const requisitionItem = (
   type: DashboardRequisitionType,
   label: string,
-  shortLabel: string,
-  keywords: string[],
 ): DashboardNavItem => {
   const { href, Icon } = getRequisitionType(type);
   return {
     key: type,
     href: newRequisitionHref(type),
     label,
-    shortLabel,
     Icon,
     activePath: href,
-    keywords,
   };
 };
 
@@ -85,25 +73,19 @@ export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
           key: "helpdesk",
           href: "/dashboard/helpdesk",
           label: "HelpDesk",
-          shortLabel: "Helpdesk",
           Icon: LaptopMinimalCheck,
-          keywords: ["support", "ticket", "issue", "problem"],
         },
         {
           key: "staffpurchase",
           href: "/dashboard/staffproductpurchase",
           label: "Staff Purchase",
-          shortLabel: "Purchase",
           Icon: ShoppingBag,
-          keywords: ["shop", "buy", "product", "discount"],
         },
         {
           key: "advance",
           href: "/dashboard/advance",
           label: "Salary Advance",
-          shortLabel: "Advance",
           Icon: CircleDollarSign,
-          keywords: ["salary", "money", "loan", "cash", "pay"],
         },
       ],
     },
@@ -111,42 +93,11 @@ export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
       key: "requisitions",
       label: "Requisitions",
       items: [
-        requisitionItem("travel", "Travel Requisition", "Travel", [
-          "trip",
-          "flight",
-          "hotel",
-          "per diem",
-          "transport",
-        ]),
-        requisitionItem("casual", "Casual Requisition", "Casual", [
-          "labour",
-          "labor",
-          "workers",
-          "temporary",
-          "casuals",
-        ]),
-        requisitionItem("employee", "Employee Requisition", "Employee", [
-          "hiring",
-          "recruit",
-          "new hire",
-          "position",
-          "vacancy",
-        ]),
-        requisitionItem("it", "IT Requisition", "IT", [
-          "laptop",
-          "computer",
-          "hardware",
-          "software",
-          "equipment",
-          "phone",
-        ]),
-        requisitionItem("access", "Key & Access", "Access", [
-          "keys",
-          "door",
-          "card",
-          "building",
-          "security",
-        ]),
+        requisitionItem("travel", "Travel Requisition"),
+        requisitionItem("casual", "Casual Requisition"),
+        requisitionItem("employee", "Employee Requisition"),
+        requisitionItem("it", "IT Requisition"),
+        requisitionItem("access", "Key & Access"),
       ],
     },
   ];
@@ -158,9 +109,7 @@ export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
       key: "analytics",
       href: ANALYTICS_PAGE.href,
       label: ANALYTICS_PAGE.label,
-      shortLabel: ANALYTICS_PAGE.label,
       Icon: ANALYTICS_PAGE.Icon,
-      keywords: ["dashboard", "charts", "kpi", "statistics", "insights"],
     });
   }
   if (canViewReports(roles)) {
@@ -168,9 +117,7 @@ export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
       key: "reports",
       href: REPORTS_PAGE.href,
       label: REPORTS_PAGE.label,
-      shortLabel: REPORTS_PAGE.label,
       Icon: REPORTS_PAGE.Icon,
-      keywords: ["excel", "export", "audit", "download"],
     });
   }
   if (canManageSettings(roles)) {
@@ -178,9 +125,7 @@ export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
       key: "settings",
       href: SETTINGS_PAGE.href,
       label: SETTINGS_PAGE.label,
-      shortLabel: SETTINGS_PAGE.label,
       Icon: SETTINGS_PAGE.Icon,
-      keywords: ["config", "configuration", "rates", "locations", "casual"],
     });
   }
   if (adminItems.length > 0) {
