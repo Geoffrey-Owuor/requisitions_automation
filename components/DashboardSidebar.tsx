@@ -87,7 +87,10 @@ const DashboardSidebar = () => {
 
       <nav
         aria-label="Main"
-        className="small-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-2"
+        // The reserved 6px gutter comes out of the right padding (mr-1 +
+        // pr-0.5 + 6px = 12px, matching pl-3 and the footer's mx-3), so the
+        // rows line up with the pinned ones below; see .sidebar-scrollbar
+        className="small-scrollbar sidebar-scrollbar mr-1 flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain py-2 pr-0.5 pl-3"
       >
         <SidebarLink
           item={HOME_NAV_ITEM}
