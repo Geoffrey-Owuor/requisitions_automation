@@ -225,11 +225,11 @@ html {
 
 /* The desktop sidebar's nav (components/DashboardSidebar.tsx): a thin bar
    whose thumb is the sidebar's red lightened with white, not the grey used on
-   white surfaces. The gutter is always reserved (scrollbar-gutter: stable)
-   and the nav's right padding gives up the same width, so its rows line up
-   with the pinned rows below whether or not the list scrolls. Overlay
-   scrollbars (macOS trackpads, touch) reserve nothing, so there the rows are
-   the gutter's width wider. */
+   white surfaces. The gutter is always reserved (scrollbar-gutter: stable),
+   and the sidebar measures it and gives up the same width from the nav's
+   right spacing (useScrollbarRoom), so its rows line up with the pinned rows
+   below whether the bar is ours, Firefox's, or a floating one that takes
+   no room. */
 .sidebar-scrollbar {
   --sidebar-thumb: color-mix(in oklab, var(--color-red-950), white 25%);
   --sidebar-thumb-hover: color-mix(in oklab, var(--color-red-950), white 38%);

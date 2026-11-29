@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronLeft, ExternalLink, LucideIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import ClientPortal from "./ClientPortal";
 import HotpointMark from "./HotpointMark";
 import UserDropdown from "./UserDropDown";
@@ -51,6 +51,8 @@ const DashboardSidebar = () => {
 
   const groups = getDashboardNavGroups(roles);
 
+  const { navRef, navSpacing } = useScrollbarRoom();
+
   return (
     <aside className="custom:flex w-dashboard-sidebar fixed top-0 bottom-0 left-0 z-50 hidden flex-col pb-2">
       {/* Logo and the expand/collapse toggle */}
@@ -86,10 +88,12 @@ const DashboardSidebar = () => {
       </div>
 
       <nav
+        ref={navRef}
         aria-label="Main"
-        // The reserved 6px gutter comes out of the right padding (mr-1 +
-        // pr-0.5 + 6px = 12px, matching pl-3 and the footer's mx-3), so the
-        // rows line up with the pinned ones below; see .sidebar-scrollbar
+        // The scrollbar's gutter comes out of the right spacing so the rows
+        // line up with the pinned ones below (see useScrollbarRoom). mr-1 +
+        // pr-0.5 fit our 6px bar, the server's guess until it's measured.
+        style={navSpacing}
         className="small-scrollbar sidebar-scrollbar mr-1 flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain py-2 pr-0.5 pl-3"
       >
         <SidebarLink
@@ -154,6 +158,43 @@ const DashboardSidebar = () => {
 };
 
 export default DashboardSidebar;
+
+// The nav's rows should end 12px from the sidebar's right edge, like the
+// pinned rows below (mx-3), with the reserved scrollbar gutter inside that.
+// Its width depends on the browser and OS: our 6px bar (Chromium, Safari
+// with a mouse), Firefox's thin bar, or nothing where scrollbars float over
+// the content (Firefox on Windows 11, macOS trackpads, touch screens). So
+// it's measured, and the margin (up to 4px, keeping the bar off the page
+// area) and padding take what's left. Re-measured on resize, since zoom
+// changes Firefox's bar width in CSS pixels.
+const ROW_INSET_PX = 12;
+const MAX_MARGIN_PX = 4;
+
+const useScrollbarRoom = () => {
+  const navRef = useRef<HTMLElement>(null);
+  const [gutter, setGutter] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const measure = () => setGutter(nav.offsetWidth - nav.clientWidth);
+    measure();
+    // Chromium doesn't report a scrollbar change on the scroller itself, but
+    // the first row's width follows the room left inside it
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    if (nav.firstElementChild) observer.observe(nav.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+
+  if (gutter === null) return { navRef, navSpacing: undefined };
+  const room = Math.max(ROW_INSET_PX - gutter, 0);
+  const marginRight = Math.min(MAX_MARGIN_PX, room);
+  return {
+    navRef,
+    navSpacing: { marginRight, paddingRight: room - marginRight },
+  };
+};
 
 // Collapsed rail only: the label on hover and keyboard focus, at the row's
 // right-edge midpoint, portaled so the nav's scroller can't clip it
