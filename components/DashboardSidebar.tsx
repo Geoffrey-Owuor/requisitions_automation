@@ -143,7 +143,7 @@ const DashboardSidebar = () => {
           onClick={() => confirmLeave(() => router.back())}
         />
         <div className={`mt-1 flex ${expanded ? "" : "justify-center"}`}>
-          <UserDropdown direction="up" />
+          <UserDropdown variant="sidebar" expanded={expanded} />
         </div>
       </div>
     </aside>

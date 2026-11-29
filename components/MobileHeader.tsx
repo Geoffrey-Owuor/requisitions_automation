@@ -166,7 +166,7 @@ const MobileHeader = () => {
           >
             <CircleQuestionMark className="h-5 w-5" />
           </Link>
-          <UserDropdown direction="down" />
+          <UserDropdown variant="header" />
         </div>
       </header>
     </>

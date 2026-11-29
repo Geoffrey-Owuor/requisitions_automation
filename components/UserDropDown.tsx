@@ -1,49 +1,78 @@
-// components/UserDropdown.tsx
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { LogOut } from "lucide-react";
+import { useState, useRef, useEffect, useId } from "react";
+import { usePathname } from "next/navigation";
+import { ChevronsUpDown, LogOut } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { initialsHelper } from "@/public/assets";
 import RolePill from "./RolePill";
 import LogoutOverlay from "./Modules/LogoutOverlay";
 
 type UserDropdownProps = {
-  direction: "up" | "down";
+  // sidebar: the desktop sidebar's footer, a full row while expanded and the
+  // avatar alone on the collapsed rail; header: the phone header's avatar
+  variant: "sidebar" | "header";
+  expanded?: boolean;
 };
 
+// Where the panel opens: above the expanded sidebar's row, beside the
+// collapsed rail's avatar, below the phone header's
+const PANEL_POSITION = {
+  expanded: "bottom-full left-0 mb-2 origin-bottom-left",
+  rail: "bottom-0 left-full ml-3 origin-bottom-left",
+  header: "top-full right-0 mt-2 origin-top-right",
+};
+
+const Avatar = ({
+  initials,
+  size = "sm",
+}: {
+  initials: string;
+  size?: "sm" | "lg";
+}) => (
+  <span
+    aria-hidden="true"
+    className={`flex shrink-0 items-center justify-center rounded-full bg-linear-to-br from-slate-50 to-rose-100 font-semibold text-red-950 ${
+      size === "lg" ? "h-10 w-10 text-[13px]" : "h-8 w-8 text-[11px]"
+    }`}
+  >
+    {initials}
+  </span>
+);
+
 export default function UserDropdown({
-  direction = "down",
+  variant,
+  expanded = false,
 }: UserDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
   const [showOverlay, setShowOverlay] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const pathname = usePathname();
 
-  // User details
-  // roles here is an array of unique strings
+  // roles is an array of unique strings
   const { username, email, roles } = useUser();
+  const initials = initialsHelper(username) || "NA";
 
-  // Initials
-  const initials = initialsHelper(username);
+  // Close on navigation, however it started
+  const [lastPathname, setLastPathname] = useState(pathname);
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname);
+    setIsOpen(false);
+  }
 
+  // Close when pressing anywhere outside the trigger + panel
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
+    if (!isOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) {
         setIsOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const positionClasses =
-    direction === "up"
-      ? "bottom-full mb-3 left-0 origin-bottom-left"
-      : "top-full mt-3 right-0 origin-top-right";
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isOpen]);
 
   const handleLogout = async () => {
     setShowOverlay(true);
@@ -65,61 +94,118 @@ export default function UserDropdown({
     }
   };
 
+  const isRow = variant === "sidebar" && expanded;
+  const position =
+    variant === "header"
+      ? PANEL_POSITION.header
+      : expanded
+        ? PANEL_POSITION.expanded
+        : PANEL_POSITION.rail;
+
   return (
     <>
       {showOverlay && <LogoutOverlay />}
-      <div className="relative z-50 inline-block text-left" ref={dropdownRef}>
-        {/* ── TRIGGER BUTTON ── */}
+      <div
+        ref={containerRef}
+        className={`relative z-50 ${isRow ? "w-full" : "inline-block"}`}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && isOpen) {
+            e.preventDefault();
+            setIsOpen(false);
+            triggerRef.current?.focus();
+          }
+        }}
+      >
         <button
-          onClick={() => setIsOpen(!isOpen)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-slate-50 to-rose-100 text-[11px] font-semibold text-red-950 hover:shadow-sm active:scale-95 md:h-8 md:w-8"
+          ref={triggerRef}
+          type="button"
+          onClick={() => setIsOpen((open) => !open)}
+          aria-label={isRow ? undefined : `Account: ${username}`}
           aria-expanded={isOpen}
+          aria-controls={isOpen ? panelId : undefined}
+          className={
+            isRow
+              ? `rounded-control flex w-full min-w-0 items-center gap-2.5 px-2 py-1.5 text-left outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/80 ${isOpen ? "bg-white/10" : ""}`
+              : "flex rounded-full outline-none hover:shadow-sm focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-red-950 active:scale-95"
+          }
         >
-          {initials || "NA"}
+          <Avatar initials={initials} />
+          {isRow && (
+            <>
+              <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                <span className="truncate text-[13px] font-semibold text-white">
+                  {username}
+                </span>
+                <span className="truncate text-[11px] text-white/55">
+                  {email}
+                </span>
+              </span>
+              <ChevronsUpDown
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 text-white/50"
+              />
+            </>
+          )}
         </button>
 
-        {/* ── DROPDOWN MENU ── */}
         {isOpen && (
           <div
-            className={`absolute ${positionClasses} rounded-surface w-60 bg-white p-2 shadow-2xl duration-200`}
+            id={panelId}
+            role="group"
+            aria-label="Account"
+            className={`absolute ${position} rounded-surface w-72 overflow-hidden border border-slate-200/80 bg-white text-left shadow-2xl transition-[opacity,scale] duration-150 starting:scale-95 starting:opacity-0`}
           >
-            {/* User Info Header */}
-
-            <div className="rounded-control mb-1 flex flex-col gap-0.5 bg-slate-100/70 py-3">
-              <div className="flex flex-col gap-0.5 px-2">
+            {/* Who is signed in */}
+            <div className="flex items-center gap-3 p-4">
+              <Avatar initials={initials} size="lg" />
+              <div className="flex min-w-0 flex-col">
                 <span className="truncate text-[14px] font-semibold text-slate-900">
                   {username}
                 </span>
-                <span className="truncate border-b border-slate-200 pb-2 text-[12px] font-medium text-slate-500">
+                <span className="truncate text-[12px] text-slate-500">
                   {email}
                 </span>
-
-                <span className="mt-3 text-xs font-medium text-neutral-700">
-                  Active roles:
-                </span>
               </div>
+            </div>
 
-              {/* TODO: Add this mapping block directly below the email span */}
-              {roles && roles.length > 0 && (
-                <div className="small-scrollbar mt-2 flex max-h-20 flex-wrap gap-1.5 overflow-y-auto px-2">
+            {/* Their roles */}
+            <div className="border-t border-slate-100 px-4 pt-3 pb-4">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[10px] font-bold tracking-[0.14em] text-slate-500 uppercase">
+                  Roles
+                </span>
+                {roles.length > 0 && (
+                  <span className="rounded-full bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-600 tabular-nums">
+                    {roles.length}
+                  </span>
+                )}
+              </div>
+              {roles.length > 0 ? (
+                <ul className="small-scrollbar flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
                   {roles.map((role) => (
-                    <RolePill key={role} role={role} />
+                    <li key={role}>
+                      <RolePill role={role} />
+                    </li>
                   ))}
-                </div>
+                </ul>
+              ) : (
+                <p className="text-[12px] text-slate-500">No roles assigned</p>
               )}
             </div>
 
-            {/* CHANGE: Execute the logout endpoint directly via window navigation */}
-            <button
-              onClick={handleLogout}
-              className="group rounded-control flex w-full items-center gap-3 px-4 py-2.5 text-[13px] font-semibold text-slate-600 transition-all hover:bg-rose-50 hover:text-rose-600 active:scale-[0.98]"
-            >
-              <LogOut
-                size={16}
-                className="text-slate-400 transition-colors group-hover:text-rose-500"
-              />
-              Sign Out
-            </button>
+            <div className="border-t border-slate-100 p-1.5">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="group rounded-control flex w-full items-center gap-3 px-3 py-2.5 text-[13px] font-semibold text-slate-700 transition-colors outline-none hover:bg-red-50 hover:text-red-700 focus-visible:ring-2 focus-visible:ring-red-950/40"
+              >
+                <LogOut
+                  aria-hidden="true"
+                  className="h-4 w-4 text-slate-400 transition-colors group-hover:text-red-600"
+                />
+                Sign out
+              </button>
+            </div>
           </div>
         )}
       </div>
