@@ -98,7 +98,7 @@ export default function RequisitionTypeDashboard({
 
   return (
     <div className="relative p-2">
-      <div className="pointer-events-none fixed inset-y-0 left-1/2 z-0 flex -translate-x-1/2 items-center justify-center overflow-hidden lg:left-[calc(80px+(100vw-80px)/2)]">
+      <div className="pointer-events-none fixed inset-y-0 left-1/2 z-0 flex -translate-x-1/2 items-center justify-center overflow-hidden custom:left-[calc(var(--spacing-dashboard-sidebar)+(100vw-var(--spacing-dashboard-sidebar)-var(--spacing-dashboard-gap))/2)]">
         <DashboardWatermark />
       </div>
 
