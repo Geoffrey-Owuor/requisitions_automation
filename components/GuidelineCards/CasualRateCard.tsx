@@ -37,7 +37,7 @@ export default function CasualRateCard() {
                 `${describeCasualRateScope(rule)}: KES ${rule.ratePerDay.toLocaleString()} per casual, per day.`,
             )
           : ["The daily rates could not be loaded - please try again later."]),
-        "Where more than one rate applies, the most specific wins: department, then location, then category.",
+        "Each section is priced by the area it is in (Ruiru-Inbound by Ruiru). Where more than one rate applies, the most specific wins: department, then area, then category.",
         "Total cost = Number of Casuals × Rate per Day × Engagement Days.",
       ]}
     />

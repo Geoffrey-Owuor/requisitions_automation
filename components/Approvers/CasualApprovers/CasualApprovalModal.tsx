@@ -26,7 +26,8 @@ import PreviousApprovalsSection, {
 } from "@/components/Approvers/PreviousApprovalsSection";
 import CasualAmendmentHistory from "./CasualAmendmentHistory";
 import { CasualAmendmentValues } from "@/services/CasualEmailSender";
-import CasualBudgetEstimate from "@/components/Modules/Retail/CasualBudgetEstimate";
+import CasualSpendOverview from "@/components/Modules/Retail/CasualSpendOverview";
+import { SummaryStat, SummaryRow } from "@/components/SummaryStat";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -53,7 +54,6 @@ export interface CasualApprovalModalProps {
   submitterName: string;
   submitterEmail: string;
   department: string;
-  location: string;
   requestCreatedAt: string;
   sections: CasualApprovalSection[];
   previousApprovals: PreviousApproval[];
@@ -107,7 +107,6 @@ const CasualApprovalModal = ({
   submitterName,
   submitterEmail,
   department,
-  location,
   requestCreatedAt,
   sections,
   previousApprovals,
@@ -262,11 +261,12 @@ const CasualApprovalModal = ({
               <div>
                 <SectionLabel>Requisition Information</SectionLabel>
                 <div className="flex flex-col gap-2.5">
-                  <DetailRow icon={MapPin} label="Location" value={location} />
                   <DetailRow
-                    icon={Users}
-                    label="Sections"
-                    value={String(sections.length)}
+                    icon={MapPin}
+                    label="Sections / Locations"
+                    value={sections
+                      .map((section) => section.sectionName)
+                      .join(", ")}
                   />
                   <DetailRow
                     icon={Users}
@@ -279,7 +279,7 @@ const CasualApprovalModal = ({
 
             {/* ── Sections ── */}
             <div className="mb-6 border-t border-[rgba(240,180,180,0.4)] pt-6">
-              <SectionLabel>Sections</SectionLabel>
+              <SectionLabel>Sections / Locations</SectionLabel>
               <div className="flex flex-col gap-4">
                 {sections.map((section) => (
                   <div
@@ -358,17 +358,11 @@ const CasualApprovalModal = ({
                       ))}
                     </div>
 
-                    <div className="rounded-surface flex flex-wrap items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-5 py-4 text-white">
-                      <div className="flex items-center gap-1.5">
-                        <BadgeDollarSign className="h-4 w-4 text-white/60" />
-                        <span className="text-[13px] text-white/70">
-                          Section Total
-                        </span>
-                      </div>
-                      <span className="text-[16px] font-semibold">
-                        KES {section.totalAmount.toLocaleString()}
-                      </span>
-                    </div>
+                    <SummaryRow
+                      icon={<BadgeDollarSign className="h-4 w-4" />}
+                      label="Section Total"
+                      value={`KES ${section.totalAmount.toLocaleString()}`}
+                    />
                   </div>
                 ))}
               </div>
@@ -378,25 +372,22 @@ const CasualApprovalModal = ({
             <div className="mb-6 border-t border-[rgba(240,180,180,0.4)] pt-6">
               <SectionLabel>Overall Summary</SectionLabel>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="rounded-surface flex items-center justify-between border border-rose-700/30 bg-linear-to-r from-rose-900/80 to-rose-800/80 px-5 py-5 font-semibold text-rose-50">
-                  <span>Total Casuals</span>
-                  <span className="text-xl">{overallTotalCasuals}</span>
-                </div>
-                <div className="rounded-surface flex items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-5 py-5 font-semibold text-white shadow-lg">
-                  <span>Total Amount</span>
-                  <span className="text-xl">
-                    KES {overallTotalAmount.toLocaleString()}
-                  </span>
-                </div>
+                <SummaryStat
+                  label="Total Casuals"
+                  value={overallTotalCasuals}
+                />
+                <SummaryStat
+                  label="Total Amount"
+                  value={`KES ${overallTotalAmount.toLocaleString()}`}
+                  emphasis
+                />
               </div>
             </div>
 
-            {/* ── Budget Impact ── */}
-            <CasualBudgetEstimate
+            {/* ── Spend Overview ── */}
+            <CasualSpendOverview
               department={department}
               sections={sections.map((section) => ({
-                sectionName: section.sectionName,
-                numberOfCasuals: section.numberOfCasuals,
                 totalAmount: section.totalAmount,
                 periodFrom: section.periodFrom,
               }))}

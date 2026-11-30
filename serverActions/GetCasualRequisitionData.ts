@@ -25,7 +25,6 @@ export interface CasualRequisitionDataProps {
 // Also used by the analytics Records view (lib/analytics/records/casual.ts).
 export const CASUAL_SEARCHABLE_COLUMNS = [
   "c.employee_department",
-  "c.casual_location",
   "c.casual_hod_approval_status",
   "c.casual_hr_approval_status",
 ];
@@ -33,17 +32,21 @@ export const CASUAL_SEARCHABLE_COLUMNS = [
 // What a table row (and its details modal) needs, as `c` with its sections
 // rolled up as `agg`; shared with the analytics Records view
 export const CASUAL_TABLE_COLUMNS = `c.request_id, c.request_created_at, c.submitter_email, c.submitter_name,
-        c.employee_department, c.casual_location,
+        c.employee_department,
         c.casual_hod_approval_status, c.casual_hr_approval_status,
         c.casual_hod_approver, c.casual_hr_approver,
         c.amendment_count, c.last_amended_at,
-        agg.section_count, agg.total_casuals,
+        agg.section_count, agg.section_names, agg.section_name_list,
+        agg.total_casuals,
         agg.total_amount, agg.period_from, agg.period_to`;
 
 export const CASUAL_TABLE_FROM = `casual_requisitions c
         LEFT JOIN LATERAL (
           SELECT
             COUNT(*) AS section_count,
+            STRING_AGG(section_name, ', ' ORDER BY section_name) AS section_names,
+            -- The same names as an array, for the table's first-two-and-a-count
+            ARRAY_AGG(section_name ORDER BY section_name) AS section_name_list,
             SUM(number_of_casuals) AS total_casuals,
             SUM(casual_total_amount) AS total_amount,
             MIN(engagement_period_from) AS period_from,

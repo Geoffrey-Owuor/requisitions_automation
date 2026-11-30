@@ -111,10 +111,13 @@ SELECT
   c.submitter_name,
   c.submitter_email,
   c.employee_department,
-  c.casual_location,
   c.casual_category,
 
   s.section_name,
+  -- The area the section belongs to (casual_sections), which priced it
+  (SELECT l.location_name FROM casual_sections cs
+   JOIN casual_locations l ON l.id = cs.location_id
+   WHERE cs.section_name = s.section_name)       AS section_area,
   s.number_of_casuals,
   ${excelDate("s.engagement_period_from")}        AS engagement_from,
   ${excelDate("s.engagement_period_to")}          AS engagement_to,
@@ -175,9 +178,9 @@ const COLUMNS: ReportColumn[] = [
   { key: "submitter_name", header: "Submitted By" },
   { key: "submitter_email", header: "Submitter Email" },
   { key: "employee_department", header: "Department" },
-  { key: "casual_location", header: "Location" },
   { key: "casual_category", header: "Casual Category" },
-  { key: "section_name", header: "Section" },
+  { key: "section_name", header: "Section / Location" },
+  { key: "section_area", header: "Area" },
   { key: "number_of_casuals", header: "No. of Casuals", kind: "integer" },
   { key: "engagement_from", header: "Engagement From", kind: "date" },
   { key: "engagement_to", header: "Engagement To", kind: "date" },
@@ -187,7 +190,11 @@ const COLUMNS: ReportColumn[] = [
   { key: "casual_justification", header: "Justification", kind: "longtext" },
   { key: "ppes_required", header: "PPEs Required", kind: "longtext" },
   { key: "section_count", header: "Sections in Requisition", kind: "integer" },
-  { key: "total_casuals", header: "Requisition Total Casuals", kind: "integer" },
+  {
+    key: "total_casuals",
+    header: "Requisition Total Casuals",
+    kind: "integer",
+  },
   { key: "total_amount", header: "Requisition Total (KES)", kind: "money" },
   { key: "overall_status", header: "Overall Status" },
   { key: "hod_status", header: "HOD Status" },
@@ -199,17 +206,37 @@ const COLUMNS: ReportColumn[] = [
   { key: "hr_actioned_by", header: "HR Actioned By" },
   { key: "hr_action_date", header: "HR Action Date", kind: "datetime" },
   { key: "hr_comments", header: "HR Comments", kind: "longtext" },
-  { key: "days_to_hr_decision", header: "Days to HR Decision", kind: "decimal" },
+  {
+    key: "days_to_hr_decision",
+    header: "Days to HR Decision",
+    kind: "decimal",
+  },
   { key: "amended", header: "Amended?" },
   { key: "amendment_count", header: "Amendment Count", kind: "integer" },
   { key: "last_amended_on", header: "Last Amended On", kind: "datetime" },
   { key: "latest_amended_by", header: "Last Amended By" },
   { key: "latest_reason", header: "Latest Amendment Reason", kind: "longtext" },
-  { key: "original_total_casuals", header: "Original Total Casuals", kind: "integer" },
-  { key: "original_total_amount", header: "Original Total (KES)", kind: "money" },
+  {
+    key: "original_total_casuals",
+    header: "Original Total Casuals",
+    kind: "integer",
+  },
+  {
+    key: "original_total_amount",
+    header: "Original Total (KES)",
+    kind: "money",
+  },
   { key: "amount_change", header: "Amount Change (KES)", kind: "money" },
-  { key: "section_change_history", header: "Section Amendment History", kind: "longtext" },
-  { key: "amendment_history", header: "Full Amendment History", kind: "longtext" },
+  {
+    key: "section_change_history",
+    header: "Section Amendment History",
+    kind: "longtext",
+  },
+  {
+    key: "amendment_history",
+    header: "Full Amendment History",
+    kind: "longtext",
+  },
 ];
 
 export async function buildCasualReport({

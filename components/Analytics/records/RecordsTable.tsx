@@ -100,7 +100,7 @@ const RECORD_TABLES: Partial<
     noun: "casual requisitions",
     Icon: HardHat,
     theme: EMERALD_THEME,
-    searchPlaceholder: "Search location, department, section or status...",
+    searchPlaceholder: "Search section, location, department or status...",
     columns: CASUAL_COLUMNS,
     Row: CasualRequisitionRow,
     renderModal: (data, isOpen, onClose) => (

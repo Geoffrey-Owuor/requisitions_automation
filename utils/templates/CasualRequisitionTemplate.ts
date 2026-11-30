@@ -72,17 +72,17 @@ export function CasualRequisitionTemplate({
                 isExternal
                   ? `${modernRow("Reference", requestId)}
               ${modernRow("Department", emailData.department)}
-              ${modernRow("Location", emailData.location)}`
+              ${modernRow("Sections / Locations", emailData.sectionnames)}`
                   : `${modernRow("Submitter", emailData.submittername)}
               ${modernRow("Email", emailData.emailaddress)}
               ${modernRow("Department", emailData.department)}
-              ${modernRow("Location", emailData.location)}`
+              ${modernRow("Sections / Locations", emailData.sectionnames)}`
               }
             </table>
           </div>
 
           <div style="margin-bottom: 24px;">
-            <p style="font-size: 11px; font-weight: 700; color: #a31d1d; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px;">Sections</p>
+            <p style="font-size: 11px; font-weight: 700; color: #a31d1d; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px;">Sections / Locations</p>
             ${emailData.sections.map((section) => sectionCard(section)).join("")}
           </div>
 

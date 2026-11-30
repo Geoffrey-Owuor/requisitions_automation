@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, History } from "lucide-react";
+import { Download, History, RefreshCw } from "lucide-react";
 import {
   type ConfigChangeEntry,
   getConfigChangeLog,
@@ -13,7 +13,16 @@ import { useServerPagination } from "@/hooks/useServerPagination";
 import { Select } from "@/components/Select";
 import { TablePagination } from "@/components/Dashboard/TablePagination";
 import { AuditLogSkeleton } from "@/components/Skeletons/SettingsSkeleton";
-import { Card, LoadError, SearchBox, StatusBadge } from "./SettingsPrimitives";
+import { refreshCachedData } from "@/serverActions/CacheRefreshAdmin";
+import { CACHE_TAGS } from "@/lib/cacheTags";
+import {
+  Card,
+  LoadError,
+  SearchBox,
+  StatusBadge,
+  smallButtonClass,
+  useSettingsRunner,
+} from "./SettingsPrimitives";
 
 type Source = "changes" | "downloads";
 
@@ -23,7 +32,7 @@ const ACTION_BADGE = {
   delete: { tone: "grey", label: "Removed" },
 } as const;
 
-// "casual_department_budgets" -> "Casual department budgets"
+// "casual_categories" -> "Casual categories"
 const tableLabel = (name: string) =>
   name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, " ");
 
@@ -32,6 +41,8 @@ export default function AuditLogSettings() {
 
   return (
     <div className="space-y-4">
+      <CacheRefreshCard />
+
       <div
         role="tablist"
         aria-label="Audit log"
@@ -63,6 +74,39 @@ export default function AuditLogSettings() {
 
       {source === "changes" ? <ChangeLog /> : <DownloadLog />}
     </div>
+  );
+}
+
+// For after the settings tables were edited outside this page (a migration
+// or a manual fix): saves made here already refresh what they change
+function CacheRefreshCard() {
+  const { busy, run } = useSettingsRunner(
+    ["ConfigChangeLog"],
+    [["ConfigChangeTables"]],
+  );
+
+  return (
+    <Card
+      title="Cached settings data"
+      description="The forms keep these settings cached for up to an hour. Changes saved on this page refresh them straight away; after the database was edited directly (a migration or a manual fix), refresh them here so the forms pick the edit up."
+    >
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <ul className="grid gap-x-6 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2">
+          {CACHE_TAGS.map(({ tag, label }) => (
+            <li key={tag}>{label}</li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => run(refreshCachedData)}
+          className={`${smallButtonClass} inline-flex items-center gap-1.5`}
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+          Refresh cached data
+        </button>
+      </div>
+    </Card>
   );
 }
 

@@ -55,6 +55,7 @@ import { useReportUnsavedChanges } from "@/components/Dashboard/UnsavedChangesGu
 import { scrollPageToTop } from "@/utils/scrollPageToTop";
 import { myRequisitionsHref } from "@/lib/dashboardTables";
 import { isSameFormValue } from "@/lib/formChanges";
+import { SummaryStat } from "@/components/SummaryStat";
 
 export interface TravelFormData {
   employeeName: string;
@@ -742,19 +743,15 @@ export default function TravelRequisitionPage({
                 )}
 
                 <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {/* Total Cost - Deep Slate Red */}
-                  <div className="rounded-surface flex items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-5 py-5 font-semibold text-white shadow-lg">
-                    <span>Total Estimated Cost</span>
-                    <span className="text-2xl">
-                      KES {totalCost.toLocaleString()}
-                    </span>
-                  </div>
-
-                  {/* Approval Tier - Muted Rose Ash */}
-                  <div className="rounded-surface flex items-center justify-between border border-rose-700/30 bg-linear-to-r from-rose-900/80 to-rose-800/80 px-5 py-5 font-semibold text-rose-50">
-                    <span>Approval Tier</span>
-                    <span className="text-2xl">{generatedAprovalTier}</span>
-                  </div>
+                  <SummaryStat
+                    label="Total Estimated Cost"
+                    value={`KES ${totalCost.toLocaleString()}`}
+                    emphasis
+                  />
+                  <SummaryStat
+                    label="Approval Tier"
+                    value={generatedAprovalTier}
+                  />
                 </div>
               </div>
 

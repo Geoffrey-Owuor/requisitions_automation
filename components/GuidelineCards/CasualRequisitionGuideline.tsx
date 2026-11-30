@@ -42,7 +42,7 @@ export default function CasualRequisitionGuideline() {
             title="Requisition Details"
             items={[
               "Requesting department and the reporting HOD approver.",
-              "The location where the casuals will be engaged.",
+              "Each section or location the casuals will be engaged at - one requisition can cover several places.",
               "Number of casuals required and a business justification.",
             ]}
           />
@@ -100,7 +100,7 @@ export default function CasualRequisitionGuideline() {
             icon={<ShieldCheck size={18} />}
             title="What Happens on Submission"
             items={[
-              "Any header field or section can be changed - department, location, HOD approver, headcount, dates, PPEs, justification.",
+              "Any header field or section can be changed - department, sections/locations, HOD approver, headcount, dates, PPEs, justification.",
               "The approval workflow restarts from HOD, even if HOD had already approved.",
               "A record of every amendment - what changed and why - is kept and visible to approvers and on the requisition PDF/emails.",
             ]}

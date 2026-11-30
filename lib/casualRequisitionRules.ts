@@ -2,9 +2,8 @@ import "server-only";
 import {
   CasualConfig,
   getActiveCasualCategories,
-  getCasualSections,
-  isCasualLocationAllowed,
-  resolveCasualRate,
+  getActiveCasualSections,
+  resolveCasualSectionRate,
 } from "@/lib/casualConfig";
 
 // Shared between the initial submission route and the amendment route so
@@ -18,24 +17,23 @@ export interface CasualSectionInput {
   ppesRequired: string;
   periodFrom: string;
   periodTo: string;
+  // The daily rate the form showed for this section - a submission priced
+  // at a rate that has since changed is rejected so the submitter can
+  // review the new totals
+  expectedRatePerDay?: number;
 }
 
 export interface CasualFormDataInput {
   department: string;
   hodApprover: string;
-  location: string;
   sections: CasualSectionInput[];
   casualCategory?: string | null;
-  // The daily rate the form showed - a submission priced at a rate that has
-  // since changed is rejected so the submitter can review the new totals
-  expectedRatePerDay?: number;
 }
 
 // What an amendment's requisition already has: it may keep these even once
-// they're no longer offered (deactivated, or limits changed)
+// they're no longer offered (deactivated)
 export interface CasualCurrentValues {
   department: string;
-  location: string;
   category: string | null;
   sectionNames: string[];
 }
@@ -60,13 +58,13 @@ const isEmpty = (val: unknown) =>
 
 export type ComputedCasualSection = CasualSectionInput & {
   engagementDays: number;
+  ratePerDay: number;
   totalAmount: number;
 };
 
 export type CasualFormValidationResult =
   | {
       ok: true;
-      ratePerDay: number;
       // null unless the department requires a category
       casualCategory: string | null;
       computedSections: ComputedCasualSection[];
@@ -91,9 +89,9 @@ export function validateCasualFormData(
     current?: CasualCurrentValues | null;
   },
 ): CasualFormValidationResult {
-  const { department, hodApprover, location, sections } = formData;
+  const { department, hodApprover, sections } = formData;
 
-  if (isEmpty(department) || isEmpty(hodApprover) || isEmpty(location)) {
+  if (isEmpty(department) || isEmpty(hodApprover)) {
     return {
       ok: false,
       status: 400,
@@ -101,19 +99,9 @@ export function validateCasualFormData(
     };
   }
 
-  // An amendment may keep what its requisition already has
+  // An amendment may keep the category its requisition already has, for
+  // the same department
   const keepsCurrent = current?.department === department;
-
-  if (
-    !isCasualLocationAllowed(config, department, location) &&
-    !(keepsCurrent && current?.location === location)
-  ) {
-    return {
-      ok: false,
-      status: 400,
-      message: `"${location}" is not an available location for the selected department`,
-    };
-  }
 
   const casualCategory = casualCategoryRequired
     ? (formData.casualCategory ?? null)
@@ -130,7 +118,8 @@ export function validateCasualFormData(
     return {
       ok: false,
       status: 400,
-      message: "A valid casual category is required for the selected department",
+      message:
+        "A valid casual category is required for the selected department",
     };
   }
 
@@ -142,20 +131,31 @@ export function validateCasualFormData(
     };
   }
 
-  // The set of sections valid for this department/location - guards against tampering
-  const allowedSections = [
-    ...getCasualSections(config, department, location),
-    ...(keepsCurrent ? (current?.sectionNames ?? []) : []),
-  ];
+  // Active sections, plus any an amendment's requisition already has -
+  // guards against tampering. Sections are open to every department.
+  const allowedSections = new Set([
+    ...getActiveCasualSections(config).map((section) => section.name),
+    ...(current?.sectionNames ?? []),
+  ]);
+  const seen = new Set<string>();
 
   for (const section of sections) {
-    if (!allowedSections.includes(section.sectionName)) {
+    if (!allowedSections.has(section.sectionName)) {
       return {
         ok: false,
         status: 400,
-        message: `"${section.sectionName}" is not a valid section for the selected location`,
+        message: `"${section.sectionName}" is not an available section/location`,
       };
     }
+
+    if (seen.has(section.sectionName)) {
+      return {
+        ok: false,
+        status: 400,
+        message: `Section "${section.sectionName}" is listed more than once`,
+      };
+    }
+    seen.add(section.sectionName);
 
     if (
       isEmpty(section.justification) ||
@@ -187,36 +187,41 @@ export function validateCasualFormData(
     }
   }
 
-  const ratePerDay = resolveCasualRate(config.rates, {
-    department,
-    location,
-    category: casualCategory,
-    date,
-  });
+  // Each section is priced by its own area
+  const computedSections: ComputedCasualSection[] = [];
 
-  if (ratePerDay === null) {
-    return {
-      ok: false,
-      status: 400,
-      message:
-        "No daily casual rate is set up for the selected department and location, contact the admin for support",
-    };
-  }
+  for (const section of sections) {
+    const ratePerDay = resolveCasualSectionRate(config, {
+      department,
+      sectionName: section.sectionName,
+      category: casualCategory,
+      date,
+    });
 
-  if (formData.expectedRatePerDay !== ratePerDay) {
-    return { ok: false, status: 409, message: CASUAL_RATES_CHANGED_MESSAGE };
-  }
+    if (ratePerDay === null) {
+      return {
+        ok: false,
+        status: 400,
+        message: `No daily casual rate is set up for "${section.sectionName}" and the selected department, contact the admin for support`,
+      };
+    }
 
-  const computedSections = sections.map((section) => {
+    if (section.expectedRatePerDay !== ratePerDay) {
+      return { ok: false, status: 409, message: CASUAL_RATES_CHANGED_MESSAGE };
+    }
+
     const engagementDays = engagementDaysBetween(
       section.periodFrom,
       section.periodTo,
     );
-    const totalAmount =
-      Number(section.numberOfCasuals) * ratePerDay * engagementDays;
+    computedSections.push({
+      ...section,
+      engagementDays,
+      ratePerDay,
+      totalAmount:
+        Number(section.numberOfCasuals) * ratePerDay * engagementDays,
+    });
+  }
 
-    return { ...section, engagementDays, totalAmount };
-  });
-
-  return { ok: true, ratePerDay, casualCategory, computedSections };
+  return { ok: true, casualCategory, computedSections };
 }

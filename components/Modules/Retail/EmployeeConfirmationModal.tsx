@@ -12,6 +12,7 @@ import {
 import { useUser } from "@/context/UserContext";
 import type { JobGrade } from "@/lib/loadRequisitionOptions";
 import { initialsHelper } from "@/public/assets";
+import { SummaryStat } from "@/components/SummaryStat";
 
 interface EmployeeConfirmationModalProps {
   formData: EmployeeFormData;
@@ -226,14 +227,12 @@ export default function EmployeeConfirmationModal({
           Overall Summary
         </p>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="rounded-surface flex items-center justify-between border border-rose-700/30 bg-linear-to-r from-rose-900/80 to-rose-800/80 px-5 py-5 font-semibold text-rose-50">
-            <span>Positions</span>
-            <span className="text-xl">{formData.positions.length}</span>
-          </div>
-          <div className="rounded-surface flex items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-5 py-5 font-semibold text-white shadow-lg">
-            <span>Total Headcount Requested</span>
-            <span className="text-xl">{overallTotalRequired}</span>
-          </div>
+          <SummaryStat label="Positions" value={formData.positions.length} />
+          <SummaryStat
+            label="Total Headcount Requested"
+            value={overallTotalRequired}
+            emphasis
+          />
         </div>
       </div>
 

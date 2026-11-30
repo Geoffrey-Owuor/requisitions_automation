@@ -3,6 +3,7 @@ import { ArrowLeft, Send, Wrench } from "lucide-react";
 import { TravelFormData } from "./TravelRequisitionPage";
 import { dateFormatter, initialsHelper } from "@/public/assets";
 import { useUser } from "@/context/UserContext";
+import { SummaryStat } from "@/components/SummaryStat";
 
 interface ConfirmationModalProps {
   formData: TravelFormData;
@@ -192,16 +193,12 @@ export default function TravelConfirmationModal({
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-surface flex items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-5 py-4 text-white">
-            <span className="text-[13px] text-white/70">Total</span>
-            <span className="text-[16px] font-semibold">
-              KES {totalCost.toLocaleString()}
-            </span>
-          </div>
-          <div className="rounded-surface flex items-center justify-between bg-rose-800 px-5 py-4 text-rose-50">
-            <span className="text-[13px] text-rose-200">Approval Tier</span>
-            <span className="text-[16px] font-semibold">{approvalTier}</span>
-          </div>
+          <SummaryStat
+            label="Total"
+            value={`KES ${totalCost.toLocaleString()}`}
+            emphasis
+          />
+          <SummaryStat label="Approval Tier" value={approvalTier} />
         </div>
       </div>
 

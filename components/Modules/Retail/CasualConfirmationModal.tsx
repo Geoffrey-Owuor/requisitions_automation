@@ -5,9 +5,11 @@ import { CasualFormData } from "./CasualRequisitionForm";
 import { dateFormatter } from "@/public/assets";
 import { useUser } from "@/context/UserContext";
 import { initialsHelper } from "@/public/assets";
-import CasualBudgetEstimate from "./CasualBudgetEstimate";
+import CasualSpendOverview from "./CasualSpendOverview";
+import { SummaryStat, SummaryRow } from "@/components/SummaryStat";
 
 interface SectionDerived {
+  ratePerDay: number;
   engagementDays: number;
   totalAmount: number;
 }
@@ -16,7 +18,6 @@ interface CasualConfirmationModalProps {
   formData: CasualFormData;
   // Display name for formData.hodApprover, which holds the HOD's email
   hodApproverName: string;
-  ratePerDay: number;
   sectionDerived: SectionDerived[];
   overallTotalAmount: number;
   overallTotalCasuals: number;
@@ -30,7 +31,6 @@ interface CasualConfirmationModalProps {
 export default function CasualConfirmationModal({
   formData,
   hodApproverName,
-  ratePerDay,
   sectionDerived,
   overallTotalAmount,
   overallTotalCasuals,
@@ -47,7 +47,6 @@ export default function CasualConfirmationModal({
   const requisitionDetails: { label: string; value: string }[] = [
     { label: "Department", value: formData.department },
     { label: "HOD Approver", value: hodApproverName },
-    { label: "Location", value: formData.location },
     ...(formData.casualCategory
       ? [{ label: "Casual Category", value: formData.casualCategory }]
       : []),
@@ -93,12 +92,10 @@ export default function CasualConfirmationModal({
         </span>
       </div>
 
-      {/* Budget Impact */}
-      <CasualBudgetEstimate
+      {/* Spend Overview */}
+      <CasualSpendOverview
         department={formData.department}
         sections={formData.sections.map((section, index) => ({
-          sectionName: section.sectionName,
-          numberOfCasuals: Number(section.numberOfCasuals) || 0,
           totalAmount: sectionDerived[index]?.totalAmount ?? 0,
           periodFrom: section.periodFrom,
         }))}
@@ -122,7 +119,7 @@ export default function CasualConfirmationModal({
       {/* Sections */}
       <div className="mb-6 border-t border-[rgba(240,180,180,0.4)] pt-5">
         <p className="mb-3 text-[11px] font-semibold tracking-[0.4px] text-[#b0a0a0] uppercase">
-          Sections
+          Sections / Locations
         </p>
         <div className="flex flex-col gap-4">
           {formData.sections.map((section, index) => {
@@ -173,16 +170,16 @@ export default function CasualConfirmationModal({
                   </p>
                 </div>
 
-                <div className="rounded-control flex items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-4 py-3 text-white">
-                  <span className="text-[12px]">
-                    {section.numberOfCasuals} casual(s) &times; KES{" "}
-                    {ratePerDay.toLocaleString()}/day &times;{" "}
-                    {derived?.engagementDays ?? 0} day(s)
-                  </span>
-                  <span className="text-[15px] font-semibold">
-                    KES {(derived?.totalAmount ?? 0).toLocaleString()}
-                  </span>
-                </div>
+                <SummaryRow
+                  label={
+                    <>
+                      {section.numberOfCasuals} casual(s) &times; KES{" "}
+                      {(derived?.ratePerDay ?? 0).toLocaleString()}/day &times;{" "}
+                      {derived?.engagementDays ?? 0} day(s)
+                    </>
+                  }
+                  value={`KES ${(derived?.totalAmount ?? 0).toLocaleString()}`}
+                />
               </div>
             );
           })}
@@ -195,16 +192,12 @@ export default function CasualConfirmationModal({
           Overall Summary
         </p>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="rounded-surface flex items-center justify-between border border-rose-700/30 bg-linear-to-r from-rose-900/80 to-rose-800/80 px-5 py-5 font-semibold text-rose-50">
-            <span>Total Casuals</span>
-            <span className="text-xl">{overallTotalCasuals}</span>
-          </div>
-          <div className="rounded-surface flex items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-5 py-5 font-semibold text-white shadow-lg">
-            <span>Total (KES)</span>
-            <span className="text-xl">
-              KES {overallTotalAmount.toLocaleString()}
-            </span>
-          </div>
+          <SummaryStat label="Total Casuals" value={overallTotalCasuals} />
+          <SummaryStat
+            label="Total (KES)"
+            value={`KES ${overallTotalAmount.toLocaleString()}`}
+            emphasis
+          />
         </div>
       </div>
 

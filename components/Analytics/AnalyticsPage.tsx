@@ -258,9 +258,7 @@ export default function AnalyticsPage({
       ) : (
         <>
           {type === "travel" && <TravelAnalytics filters={filters} />}
-          {type === "casual" && (
-            <CasualAnalytics filters={filters} today={today} />
-          )}
+          {type === "casual" && <CasualAnalytics filters={filters} />}
           {type === "employee" && <EmployeeAnalytics filters={filters} />}
           {type === "it" && <ItAnalytics filters={filters} />}
           {type === "advance" && <AdvanceAnalytics filters={filters} />}

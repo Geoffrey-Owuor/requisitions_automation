@@ -13,6 +13,7 @@ import {
   Trash2,
   Info,
   History,
+  Search,
 } from "lucide-react";
 import { RequisitionFormSkeleton } from "@/components/Skeletons/RequisitionFormSkeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,10 +26,10 @@ import {
 } from "@/lib/loadAppDataV2";
 import {
   getActiveCasualCategories,
-  getCasualLocationsForDepartment,
-  getCasualSections,
+  getActiveCasualSections,
+  type CasualSection,
   nairobiToday,
-  resolveCasualRate,
+  resolveCasualSectionRate,
 } from "@/lib/casualConfig";
 import { ApiHandler } from "@/utils/ApiHandler";
 import SubmittingOverlay from "@/components/SubmittingOverlay";
@@ -43,6 +44,7 @@ import { useReportUnsavedChanges } from "@/components/Dashboard/UnsavedChangesGu
 import { scrollPageToTop } from "@/utils/scrollPageToTop";
 import { myRequisitionsHref } from "@/lib/dashboardTables";
 import { isSameFormValue } from "@/lib/formChanges";
+import { SummaryStat } from "@/components/SummaryStat";
 
 // ---- Types ----
 export interface CasualSectionFormData {
@@ -57,7 +59,6 @@ export interface CasualSectionFormData {
 export interface CasualFormData {
   department: string;
   hodApprover: string;
-  location: string;
   sections: CasualSectionFormData[];
   casualCategory?: string;
 }
@@ -67,7 +68,6 @@ const CASUAL_CONFIG_KEY = ["CasualConfigData"];
 const InitialFormState: CasualFormData = {
   department: "",
   hodApprover: "",
-  location: "",
   sections: [],
   casualCategory: undefined,
 };
@@ -160,7 +160,7 @@ export default function CasualRequisitionForm({
     queryKey: ["BaseHodArrayData"],
     queryFn: loadHodArray,
   });
-  // Locations, sections, categories and rates (casual_* tables)
+  // Areas, sections, categories and rates (casual_* tables)
   const { data: casualConfig, isLoading: configLoading } = useQuery({
     queryKey: CASUAL_CONFIG_KEY,
     queryFn: loadCasualConfig,
@@ -245,47 +245,46 @@ export default function CasualRequisitionForm({
     ? getActiveCasualCategories(casualConfig)
     : [];
 
-  const availableLocations =
-    casualConfig && formData.department
-      ? getCasualLocationsForDepartment(casualConfig, formData.department)
-      : [];
+  // Sections are open to every department, grouped by area in the picker
+  const availableSections = useMemo(
+    () => (casualConfig ? getActiveCasualSections(casualConfig) : []),
+    [casualConfig],
+  );
 
-  const availableSections =
-    casualConfig && formData.location
-      ? getCasualSections(casualConfig, formData.department, formData.location)
-      : [];
-  const hasSectionChoice = availableSections.length > 1;
-
-  // Priced at today's rate (Africa/Nairobi); the server re-prices and rejects
-  // the submission if the rate it gets differs from the one shown here.
-  // null when no rate rule matches - the form can't be submitted then.
-  const resolvedRate =
-    casualConfig && formData.location
-      ? resolveCasualRate(casualConfig.rates, {
-          department: formData.department,
-          location: formData.location,
-          category: categoryRequired ? (formData.casualCategory ?? null) : null,
-          date: nairobiToday(),
-        })
-      : null;
-  const ratePerDay = resolvedRate ?? 0;
-  const rateMissing =
-    !!casualConfig && !!formData.location && resolvedRate === null;
-
-  // Per-section derived engagement days + total
+  // Each section is priced at its area's rate today (Africa/Nairobi); the
+  // server re-prices and rejects the submission if a rate it gets differs
+  // from the one shown here. A null rate (no rule matches) blocks submitting.
+  const rateCategory = categoryRequired
+    ? (formData.casualCategory ?? null)
+    : null;
   const sectionDerived = useMemo(
     () =>
       formData.sections.map((section) => {
+        const rate = casualConfig
+          ? resolveCasualSectionRate(casualConfig, {
+              department: formData.department,
+              sectionName: section.sectionName,
+              category: rateCategory,
+              date: nairobiToday(),
+            })
+          : null;
+        const ratePerDay = rate ?? 0;
         const engagementDays = computeEngagementDays(
           section.periodFrom,
           section.periodTo,
         );
         const totalAmount =
           section.numberOfCasuals * ratePerDay * engagementDays;
-        return { engagementDays, totalAmount };
+        return {
+          ratePerDay,
+          rateMissing: !!casualConfig && rate === null,
+          engagementDays,
+          totalAmount,
+        };
       }),
-    [formData.sections, ratePerDay],
+    [casualConfig, formData.department, formData.sections, rateCategory],
   );
+  const rateMissing = sectionDerived.some((section) => section.rateMissing);
 
   const overallTotalAmount = sectionDerived.reduce(
     (sum, s) => sum + s.totalAmount,
@@ -321,7 +320,6 @@ export default function CasualRequisitionForm({
   const buttonDisabled =
     isEmpty(formData.department) ||
     isEmpty(formData.hodApprover) ||
-    isEmpty(formData.location) ||
     (categoryRequired && isEmpty(formData.casualCategory)) ||
     rateMissing ||
     sectionsInvalid ||
@@ -345,23 +343,9 @@ export default function CasualRequisitionForm({
       // Auto-select the HOD mapped to this department; falls back to "" so
       // the user can still pick manually when no HOD covers it
       hodApprover: findHodForDepartment(hodArray, department),
-      // Available locations/sections depend on the department - reset both
-      location: "",
-      sections: [],
+      // Sections are open to every department, so they stay; their rates
+      // follow the new department
       casualCategory: requiresCategory ? categoryOptions[0] : undefined,
-    }));
-  };
-
-  const handleLocationChange = (location: string) => {
-    const sections = casualConfig
-      ? getCasualSections(casualConfig, formData.department, location)
-      : [];
-
-    setFormData((prev) => ({
-      ...prev,
-      location,
-      // Single-section departments skip the picker and go straight to the fieldset
-      sections: sections.length === 1 ? [EmptySection(sections[0])] : [],
     }));
   };
 
@@ -394,16 +378,22 @@ export default function CasualRequisitionForm({
   const isAmendment = !!amendRequestId;
 
   const handleSubmit = async () => {
+    // Each section carries the rate shown for it
+    const pricedFormData = {
+      ...formData,
+      sections: formData.sections.map((section, index) => ({
+        ...section,
+        expectedRatePerDay: sectionDerived[index]?.ratePerDay,
+      })),
+    };
     const payload = isAmendment
       ? {
           requestId: amendRequestId,
           expectedAmendmentCount: amendmentContext?.expectedAmendmentCount,
           reason,
-          formData: { ...formData, expectedRatePerDay: ratePerDay },
+          formData: pricedFormData,
         }
-      : {
-          formData: { ...formData, expectedRatePerDay: ratePerDay },
-        };
+      : { formData: pricedFormData };
 
     setSubmitting(true);
 
@@ -513,7 +503,6 @@ export default function CasualRequisitionForm({
         <CasualConfirmationModal
           formData={formData}
           hodApproverName={hodLabel(formData.hodApprover)}
-          ratePerDay={ratePerDay}
           sectionDerived={sectionDerived}
           overallTotalAmount={overallTotalAmount}
           overallTotalCasuals={overallTotalCasuals}
@@ -599,13 +588,6 @@ export default function CasualRequisitionForm({
                     loading={hodsLoading}
                     onChange={(v) => updateField("hodApprover", v)}
                   />
-                  <FormSelect
-                    label="Location"
-                    options={availableLocations}
-                    value={formData.location}
-                    loading={configLoading}
-                    onChange={handleLocationChange}
-                  />
                   {categoryRequired && (
                     <FormSelect
                       label="Casual Category"
@@ -615,69 +597,44 @@ export default function CasualRequisitionForm({
                       onChange={(v) => updateField("casualCategory", v)}
                     />
                   )}
-                  {rateMissing && (
-                    <p className="col-span-full text-[13px] text-rose-600">
-                      No daily rate is set up for this department and location
-                      yet - contact the admin for support.
-                    </p>
-                  )}
                 </div>
               </div>
 
-              {/* Section 2: Sections */}
-              {formData.location && (
+              {/* Section 2: Sections / Locations */}
+              {formData.department && (
                 <div>
-                  <h2 className="mb-4 flex items-center gap-2 text-[13px] font-semibold tracking-[0.5px] text-rose-600 uppercase">
-                    <HardHat size={16} /> Sections
+                  <h2 className="mb-2 flex items-center gap-2 text-[13px] font-semibold tracking-[0.5px] text-rose-600 uppercase">
+                    <HardHat size={16} /> Sections / Locations
                   </h2>
-                  {hasSectionChoice && (
-                    <h4 className="mb-4 text-[13px] text-[#a18080]">
-                      Select the sections you&apos;re requesting casuals for
-                    </h4>
-                  )}
+                  <p className="mb-4 text-[13px] text-[#a18080]">
+                    Select every section or location you&apos;re requesting
+                    casuals for - they can be in different places.
+                  </p>
 
-                  {hasSectionChoice && (
-                    <div className="mb-6 flex flex-wrap gap-2.5">
-                      {availableSections.map((sectionName) => {
-                        const active = formData.sections.some(
-                          (s) => s.sectionName === sectionName,
-                        );
-                        return (
-                          <button
-                            key={sectionName}
-                            type="button"
-                            onClick={() => toggleSection(sectionName)}
-                            className={`rounded-control flex cursor-pointer items-center gap-1.5 border px-4 py-2 text-[13px] font-medium transition-all duration-200 ${
-                              active
-                                ? "border-rose-600 bg-rose-600 text-white"
-                                : "border-[rgba(240,180,180,0.6)] bg-white/80 text-[#7c5a5a] hover:border-rose-300"
-                            }`}
-                          >
-                            {active && <Check className="h-3.5 w-3.5" />}
-                            {sectionName}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <SectionPicker
+                    sections={availableSections}
+                    loading={configLoading}
+                    selected={formData.sections.map((s) => s.sectionName)}
+                    onToggle={toggleSection}
+                  />
 
-                  {formData.sections.length === 0 && hasSectionChoice && (
-                    <p className="text-[13px] text-[#a18080]">
-                      Select at least one section above to continue.
+                  {formData.sections.length === 0 && !configLoading && (
+                    <p className="mt-4 text-[13px] text-[#a18080]">
+                      Select at least one section or location above to continue.
                     </p>
                   )}
 
-                  <div className="flex flex-col gap-6">
+                  <div className="mt-6 flex flex-col gap-6">
                     {formData.sections.map((section, index) => (
                       <SectionFieldset
                         key={section.sectionName}
                         section={section}
-                        showRemove={hasSectionChoice}
                         engagementDays={
                           sectionDerived[index]?.engagementDays ?? 0
                         }
                         totalAmount={sectionDerived[index]?.totalAmount ?? 0}
-                        ratePerDay={ratePerDay}
+                        ratePerDay={sectionDerived[index]?.ratePerDay ?? 0}
+                        rateMissing={!!sectionDerived[index]?.rateMissing}
                         onRemove={() => toggleSection(section.sectionName)}
                         onChange={(field, value) =>
                           updateSectionField(section.sectionName, field, value)
@@ -695,16 +652,15 @@ export default function CasualRequisitionForm({
                     <Wallet size={16} /> Overall Summary
                   </h2>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div className="rounded-surface flex items-center justify-between border border-rose-700/30 bg-linear-to-r from-rose-900/80 to-rose-800/80 px-5 py-5 font-semibold text-rose-50">
-                      <span>Total Casuals</span>
-                      <span className="text-xl">{overallTotalCasuals}</span>
-                    </div>
-                    <div className="rounded-surface flex items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-5 py-5 font-semibold text-white shadow-lg">
-                      <span>Total (KES)</span>
-                      <span className="text-xl">
-                        {overallTotalAmount.toLocaleString()}
-                      </span>
-                    </div>
+                    <SummaryStat
+                      label="Total Casuals"
+                      value={overallTotalCasuals}
+                    />
+                    <SummaryStat
+                      label="Total (KES)"
+                      value={overallTotalAmount.toLocaleString()}
+                      emphasis
+                    />
                   </div>
                 </div>
               )}
@@ -751,20 +707,151 @@ export default function CasualRequisitionForm({
 
 // ---- Helper Components ----
 
+// The sections to pick from, grouped by area: an area with sections of its
+// own (Ruiru) gets a heading, and areas that are a single place (Imaara,
+// Galleria, ...) share one "Other locations" group. Searchable once the
+// list is long.
+function SectionPicker({
+  sections,
+  loading,
+  selected,
+  onToggle,
+}: {
+  sections: CasualSection[];
+  loading: boolean;
+  selected: string[];
+  onToggle: (sectionName: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const term = search.trim().toLowerCase();
+  const matches = term
+    ? sections.filter(
+        (section) =>
+          section.name.toLowerCase().includes(term) ||
+          section.area.toLowerCase().includes(term),
+      )
+    : sections;
+
+  const byArea = new Map<string, CasualSection[]>();
+  for (const section of sections) {
+    byArea.set(section.area, [...(byArea.get(section.area) ?? []), section]);
+  }
+  const isSinglePlace = (area: string) => {
+    const inArea = byArea.get(area) ?? [];
+    return inArea.length === 1 && inArea[0].name === area;
+  };
+  const groups: { label: string; sections: CasualSection[] }[] = [];
+  const others: CasualSection[] = [];
+  for (const section of matches) {
+    if (isSinglePlace(section.area)) {
+      others.push(section);
+      continue;
+    }
+    const group = groups.find((entry) => entry.label === section.area);
+    if (group) group.sections.push(section);
+    else groups.push({ label: section.area, sections: [section] });
+  }
+  if (others.length > 0) {
+    groups.push({
+      label: groups.length > 0 ? "Other locations" : "Locations",
+      sections: others,
+    });
+  }
+
+  // A bordered card that scrolls on its own once the list is long, so the
+  // form doesn't grow by a screen of chips. The search stays at its top.
+  const card =
+    "rounded-surface max-h-[22rem] overflow-y-auto border border-[rgba(240,180,180,0.6)]";
+
+  if (loading) {
+    return (
+      <div className={`${card} p-4`}>
+        <div className="flex animate-pulse flex-wrap gap-2" aria-busy="true">
+          {Array.from({ length: 8 }, (_, index) => (
+            <div key={index} className="rounded-control h-9 w-24 bg-rose-50" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={card}>
+      {sections.length > 8 && (
+        // Opaque so the chips scroll under it
+        <div className="sticky top-0 z-10 bg-white px-4 pt-4 pb-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#a18080]" />
+            <input
+              type="search"
+              aria-label="Search sections and locations"
+              placeholder="Search sections and locations..."
+              className="rounded-control h-10 w-full border border-[rgba(240,180,180,0.6)] bg-white/80 pr-3.5 pl-10 text-sm transition-all duration-200 outline-none focus:border-rose-600 focus:shadow-[0_0_0_3px_rgba(225,29,72,0.1)]"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
+      )}
+
+      <div
+        className={`flex flex-col gap-4 px-4 pb-4 ${sections.length > 8 ? "pt-1" : "pt-4"}`}
+      >
+        {groups.map((group) => (
+          <div key={group.label} role="group" aria-label={group.label}>
+            <p className="mb-2 text-[11px] font-semibold tracking-[0.5px] text-[#a18080] uppercase">
+              {group.label}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {group.sections.map((section) => {
+                const active = selected.includes(section.name);
+                return (
+                  <button
+                    key={section.name}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onToggle(section.name)}
+                    className={`rounded-control flex cursor-pointer items-center gap-1.5 border px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                      active
+                        ? "border-rose-600 bg-rose-600 text-white"
+                        : "border-[rgba(240,180,180,0.6)] bg-white/80 text-[#7c5a5a] hover:border-rose-300"
+                    }`}
+                  >
+                    {active && <Check className="h-3.5 w-3.5" />}
+                    {section.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+        {groups.length === 0 && (
+          <p className="text-[13px] text-[#a18080]">
+            {term
+              ? `No section or location matches "${search.trim()}".`
+              : "No sections or locations are set up yet - contact the admin for support."}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function SectionFieldset({
   section,
-  showRemove,
   engagementDays,
   totalAmount,
   ratePerDay,
+  rateMissing,
   onRemove,
   onChange,
 }: {
   section: CasualSectionFormData;
-  showRemove: boolean;
   engagementDays: number;
   totalAmount: number;
   ratePerDay: number;
+  rateMissing: boolean;
   onRemove: () => void;
   onChange: <K extends keyof CasualSectionFormData>(
     field: K,
@@ -782,17 +869,21 @@ function SectionFieldset({
         <h3 className="text-[14px] font-semibold text-[#1e1b1b]">
           {section.sectionName}
         </h3>
-        {showRemove && (
-          <button
-            type="button"
-            onClick={onRemove}
-            className="flex cursor-pointer items-center gap-1 text-[12px] font-medium text-rose-600 hover:text-rose-700"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Remove
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onRemove}
+          className="flex cursor-pointer items-center gap-1 text-[12px] font-medium text-rose-600 hover:text-rose-700"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          Remove
+        </button>
       </div>
+      {rateMissing && (
+        <p className="mb-4 text-[13px] text-rose-600">
+          No daily rate is set up for this section/location and department yet -
+          contact the admin for support, or remove it.
+        </p>
+      )}
 
       <div className="grid grid-cols-2 gap-5 max-sm:grid-cols-1">
         <div className="flex flex-col gap-2">
@@ -882,9 +973,9 @@ function SectionFieldset({
             {engagementDays}
           </p>
         </div>
-        <div className="rounded-control bg-linear-to-r from-slate-800 to-rose-900 px-3 py-3 text-center text-white">
-          <p className="text-[11px] text-white/70">Total (KES)</p>
-          <p className="mt-0.5 text-[14px] font-semibold">
+        <div className="rounded-control border border-l-[3px] border-gray-100 border-l-rose-700 bg-gray-50 px-3 py-3 text-center">
+          <p className="text-[11px] text-[#7c5a5a]">Total (KES)</p>
+          <p className="mt-0.5 text-[14px] font-semibold text-[#1e1b1b] tabular-nums">
             {totalAmount.toLocaleString()}
           </p>
         </div>
