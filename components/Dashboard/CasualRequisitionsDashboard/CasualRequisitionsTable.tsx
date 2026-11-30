@@ -60,18 +60,35 @@ export default function CasualRequisitionsTable({
   );
 }
 
+// How many section names the table shows before a "+n" chip
+const SHOWN_SECTIONS = 2;
+
 // One table row's cells, shared with the analytics Records view
 export function CasualRequisitionRow({ req }: { req: QueryResultRow }) {
+  const sectionNames: string[] = req.section_name_list ?? [];
+  const hiddenSections = sectionNames.length - SHOWN_SECTIONS;
+
   return (
     <>
       <td className="px-6 py-5">
-        <div className="flex items-center gap-2">
-          <span
-            className="max-w-64 truncate text-sm font-medium text-[#1e1b1b]"
-            title={req.section_names ?? undefined}
-          >
-            {req.section_names}
+        {/* The first two sections in full, then a count of the rest; the
+            whole list is in the tooltip and the details modal */}
+        <div
+          className="flex items-center gap-2"
+          title={req.section_names ?? undefined}
+        >
+          <span className="max-w-64 truncate text-sm font-medium text-[#1e1b1b]">
+            {sectionNames.slice(0, SHOWN_SECTIONS).join(", ")}
           </span>
+          {hiddenSections > 0 && (
+            <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-neutral-600">
+              +{hiddenSections}
+              <span className="sr-only">
+                {" "}
+                more: {sectionNames.slice(SHOWN_SECTIONS).join(", ")}
+              </span>
+            </span>
+          )}
           {req.amendment_count > 0 && (
             <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-amber-700">
               Amended ×{req.amendment_count}

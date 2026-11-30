@@ -36,7 +36,8 @@ export const CASUAL_TABLE_COLUMNS = `c.request_id, c.request_created_at, c.submi
         c.casual_hod_approval_status, c.casual_hr_approval_status,
         c.casual_hod_approver, c.casual_hr_approver,
         c.amendment_count, c.last_amended_at,
-        agg.section_count, agg.section_names, agg.total_casuals,
+        agg.section_count, agg.section_names, agg.section_name_list,
+        agg.total_casuals,
         agg.total_amount, agg.period_from, agg.period_to`;
 
 export const CASUAL_TABLE_FROM = `casual_requisitions c
@@ -44,6 +45,8 @@ export const CASUAL_TABLE_FROM = `casual_requisitions c
           SELECT
             COUNT(*) AS section_count,
             STRING_AGG(section_name, ', ' ORDER BY section_name) AS section_names,
+            -- The same names as an array, for the table's first-two-and-a-count
+            ARRAY_AGG(section_name ORDER BY section_name) AS section_name_list,
             SUM(number_of_casuals) AS total_casuals,
             SUM(casual_total_amount) AS total_amount,
             MIN(engagement_period_from) AS period_from,
