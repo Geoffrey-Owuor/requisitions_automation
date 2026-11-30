@@ -758,68 +758,82 @@ function SectionPicker({
     });
   }
 
+  // A bordered card that scrolls on its own once the list is long, so the
+  // form doesn't grow by a screen of chips. The search stays at its top.
+  const card =
+    "rounded-surface max-h-[22rem] overflow-y-auto border border-[rgba(240,180,180,0.6)]";
+
   if (loading) {
     return (
-      <div className="flex animate-pulse flex-wrap gap-2" aria-busy="true">
-        {Array.from({ length: 8 }, (_, index) => (
-          <div key={index} className="rounded-control h-9 w-24 bg-rose-50" />
-        ))}
+      <div className={`${card} p-4`}>
+        <div className="flex animate-pulse flex-wrap gap-2" aria-busy="true">
+          {Array.from({ length: 8 }, (_, index) => (
+            <div key={index} className="rounded-control h-9 w-24 bg-rose-50" />
+          ))}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={card}>
       {sections.length > 8 && (
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#a18080]" />
-          <input
-            type="search"
-            aria-label="Search sections and locations"
-            placeholder="Search sections and locations..."
-            className="rounded-control h-10 w-full border border-[rgba(240,180,180,0.6)] bg-white/80 pr-3.5 pl-10 text-sm transition-all duration-200 outline-none focus:border-rose-600 focus:shadow-[0_0_0_3px_rgba(225,29,72,0.1)]"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-      )}
-
-      {groups.map((group) => (
-        <div key={group.label} role="group" aria-label={group.label}>
-          <p className="mb-2 text-[11px] font-semibold tracking-[0.5px] text-[#a18080] uppercase">
-            {group.label}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {group.sections.map((section) => {
-              const active = selected.includes(section.name);
-              return (
-                <button
-                  key={section.name}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onToggle(section.name)}
-                  className={`rounded-control flex cursor-pointer items-center gap-1.5 border px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
-                    active
-                      ? "border-rose-600 bg-rose-600 text-white"
-                      : "border-[rgba(240,180,180,0.6)] bg-white/80 text-[#7c5a5a] hover:border-rose-300"
-                  }`}
-                >
-                  {active && <Check className="h-3.5 w-3.5" />}
-                  {section.name}
-                </button>
-              );
-            })}
+        // Opaque so the chips scroll under it
+        <div className="sticky top-0 z-10 bg-white px-4 pt-4 pb-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#a18080]" />
+            <input
+              type="search"
+              aria-label="Search sections and locations"
+              placeholder="Search sections and locations..."
+              className="rounded-control h-10 w-full border border-[rgba(240,180,180,0.6)] bg-white/80 pr-3.5 pl-10 text-sm transition-all duration-200 outline-none focus:border-rose-600 focus:shadow-[0_0_0_3px_rgba(225,29,72,0.1)]"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
         </div>
-      ))}
-
-      {groups.length === 0 && (
-        <p className="text-[13px] text-[#a18080]">
-          {term
-            ? `No section or location matches "${search.trim()}".`
-            : "No sections or locations are set up yet - contact the admin for support."}
-        </p>
       )}
+
+      <div
+        className={`flex flex-col gap-4 px-4 pb-4 ${sections.length > 8 ? "pt-1" : "pt-4"}`}
+      >
+        {groups.map((group) => (
+          <div key={group.label} role="group" aria-label={group.label}>
+            <p className="mb-2 text-[11px] font-semibold tracking-[0.5px] text-[#a18080] uppercase">
+              {group.label}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {group.sections.map((section) => {
+                const active = selected.includes(section.name);
+                return (
+                  <button
+                    key={section.name}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onToggle(section.name)}
+                    className={`rounded-control flex cursor-pointer items-center gap-1.5 border px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                      active
+                        ? "border-rose-600 bg-rose-600 text-white"
+                        : "border-[rgba(240,180,180,0.6)] bg-white/80 text-[#7c5a5a] hover:border-rose-300"
+                    }`}
+                  >
+                    {active && <Check className="h-3.5 w-3.5" />}
+                    {section.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+        {groups.length === 0 && (
+          <p className="text-[13px] text-[#a18080]">
+            {term
+              ? `No section or location matches "${search.trim()}".`
+              : "No sections or locations are set up yet - contact the admin for support."}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
