@@ -455,7 +455,9 @@ function AreaGroup({
   const activeCount = sections.filter((section) => section.isActive).length;
 
   return (
-    <li>
+    // The hover background follows the list's rounded corners (the list
+    // can't clip it: the add form's dropdown has to overflow it)
+    <li className="last:[&_details:not([open])_summary]:rounded-b-[calc(var(--radius-control)-1px)] first:[&_summary]:rounded-t-[calc(var(--radius-control)-1px)]">
       <details key={searchKey} open={open || undefined} className="group">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 hover:bg-neutral-50 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 items-center gap-2">

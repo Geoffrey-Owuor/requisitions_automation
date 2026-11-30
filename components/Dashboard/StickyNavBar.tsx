@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 
 // A page's sticky link bar, passed as RequisitionPagesWrapper's `header`
 // (after anything that should scroll away, such as the page title) so it
@@ -18,10 +17,11 @@ export function StickyNavBar({ children }: { children: React.ReactNode }) {
 }
 
 // The bar's row of links. When it doesn't fit it scrolls sideways - by
-// swipe, trackpad, mouse wheel or the chevron buttons that show at an edge
-// with more beyond it (that edge also fades out) - and brings the current
-// link (aria-current) into view, again whenever the row's width changes
-// (late styles or fonts, rotation) or `activeKey` changes.
+// swipe, trackpad, mouse wheel or a thin scrollbar (desktop only; phones
+// swipe), with each edge fading out while there's more beyond it -
+// and brings the current link (aria-current) into view, again whenever the
+// row's width changes (late styles or fonts, rotation) or `activeKey`
+// changes.
 export function ScrollingNav({
   label,
   activeKey,
@@ -39,8 +39,13 @@ export function ScrollingNav({
   children: React.ReactNode;
 }) {
   const navRef = useRef<HTMLElement>(null);
-  // Whether there's more of the row hidden off each edge
-  const [overflow, setOverflow] = useState({ start: false, end: false });
+  // Whether there's more of the row hidden off each edge, and the height of
+  // the scrollbar (0 when it's hidden or the row fits)
+  const [overflow, setOverflow] = useState({
+    start: false,
+    end: false,
+    bar: 0,
+  });
 
   useEffect(() => {
     const nav = navRef.current;
@@ -48,10 +53,11 @@ export function ScrollingNav({
     const measure = () => {
       const start = nav.scrollLeft > 1;
       const end = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1;
+      const bar = nav.offsetHeight - nav.clientHeight;
       setOverflow((previous) =>
-        previous.start === start && previous.end === end
+        previous.start === start && previous.end === end && previous.bar === bar
           ? previous
-          : { start, end },
+          : { start, end, bar },
       );
     };
     const reveal = () => {
@@ -62,7 +68,7 @@ export function ScrollingNav({
           active.offsetLeft + active.offsetWidth >
             nav.scrollLeft + nav.clientWidth)
       ) {
-        // Clear of the start chevron, which shows once the row has scrolled
+        // Clear of the start edge's fade
         nav.scrollLeft = active.offsetLeft - 40;
       }
       measure();
@@ -98,15 +104,6 @@ export function ScrollingNav({
     };
   }, [activeKey]);
 
-  const scrollByPage = (direction: 1 | -1) => {
-    const nav = navRef.current;
-    if (!nav) return;
-    nav.scrollBy({
-      left: direction * nav.clientWidth * 0.7,
-      behavior: "smooth",
-    });
-  };
-
   const scrollToContent = (event: React.MouseEvent) => {
     if (!(event.target as HTMLElement).closest("a")) return;
     const bar = navRef.current?.closest(".sticky");
@@ -123,59 +120,25 @@ export function ScrollingNav({
     }
   };
 
-  // Each edge fades out only while there's more of the row beyond it
+  // Each edge fades out only while there's more of the row beyond it. The
+  // second layer keeps the scrollbar itself out of the fade.
   const fade = (more: boolean) => (more ? "2.5rem" : "0px");
 
   return (
-    <div className="relative flex min-w-0 flex-1 items-center">
-      <nav
-        ref={navRef}
-        aria-label={label}
-        onClick={keepContentInView ? scrollToContent : undefined}
-        style={{
-          maskImage: `linear-gradient(to right, transparent, black ${fade(overflow.start)}, black calc(100% - ${fade(overflow.end)}), transparent)`,
-        }}
-        className={`relative flex min-w-0 flex-1 scrollbar-none items-center overflow-x-auto ${className}`}
-      >
-        {children}
-      </nav>
-      {/* Keyboard users reach every link by tabbing, so these are for the
-          pointer only */}
-      <ScrollButton
-        side="start"
-        visible={overflow.start}
-        onClick={() => scrollByPage(-1)}
-      />
-      <ScrollButton
-        side="end"
-        visible={overflow.end}
-        onClick={() => scrollByPage(1)}
-      />
-    </div>
-  );
-}
-
-function ScrollButton({
-  side,
-  visible,
-  onClick,
-}: {
-  side: "start" | "end";
-  visible: boolean;
-  onClick: () => void;
-}) {
-  const Icon = side === "start" ? ChevronLeft : ChevronRight;
-  return (
-    <button
-      type="button"
-      tabIndex={-1}
-      aria-hidden
-      onClick={onClick}
-      className={`rounded-compact absolute top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center border border-neutral-200 bg-white text-neutral-600 shadow-sm transition-opacity duration-150 hover:bg-neutral-50 hover:text-neutral-900 ${
-        side === "start" ? "left-0" : "right-0"
-      } ${visible ? "opacity-100" : "pointer-events-none opacity-0"}`}
+    <nav
+      ref={navRef}
+      aria-label={label}
+      onClick={keepContentInView ? scrollToContent : undefined}
+      style={{
+        mask: `linear-gradient(to right, transparent, black ${fade(overflow.start)}, black calc(100% - ${fade(overflow.end)}), transparent), linear-gradient(black, black) bottom / 100% ${overflow.bar}px no-repeat`,
+        // Room between the links and the bar, only while it shows
+        paddingBottom: overflow.bar ? 6 : 0,
+      }}
+      // The thin arrowless pill the sidebar uses, in the grey used on white
+      // surfaces; hidden on phones, which swipe
+      className={`small-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto max-sm:scrollbar-none ${className}`}
     >
-      <Icon className="h-4 w-4" />
-    </button>
+      {children}
+    </nav>
   );
 }
