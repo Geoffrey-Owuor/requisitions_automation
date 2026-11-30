@@ -17,7 +17,7 @@ const dynamicTitles: Record<CasualRequisitionDataProps["dataFlag"], string> = {
 
 // Shared with the analytics Records view (components/Analytics/records/)
 export const CASUAL_COLUMNS = [
-  { key: "location", label: "Location" },
+  { key: "sectionNames", label: "Sections / Locations" },
   { key: "department", label: "Department" },
   { key: "sections", label: "Sections" },
   { key: "casuals", label: "Casuals" },
@@ -35,7 +35,7 @@ export default function CasualRequisitionsTable({
       title={dynamicTitles[dataFlag]}
       Icon={HardHat}
       theme={EMERALD_THEME}
-      searchPlaceholder="Search location, department, section or status..."
+      searchPlaceholder="Search section, location, department or status..."
       columns={CASUAL_COLUMNS}
       queryKey={["CasualRequisitionsData"]}
       params={{ dataFlag }}
@@ -66,8 +66,11 @@ export function CasualRequisitionRow({ req }: { req: QueryResultRow }) {
     <>
       <td className="px-6 py-5">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-[#1e1b1b]">
-            {req.casual_location}
+          <span
+            className="max-w-64 truncate text-sm font-medium text-[#1e1b1b]"
+            title={req.section_names ?? undefined}
+          >
+            {req.section_names}
           </span>
           {req.amendment_count > 0 && (
             <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap text-amber-700">

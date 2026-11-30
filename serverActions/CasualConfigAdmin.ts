@@ -13,7 +13,8 @@ import {
 import type { CasualBudgetUnit } from "@/lib/casualBudgetRules";
 
 // The Settings page's Casual tab: reads and writes the casual config tables
-// (migration 025). Every action re-checks the config-admin role, writes its
+// (migrations 025 and 044: areas, sections/locations, categories, rates).
+// Every action re-checks the config-admin role, writes its
 // change and a config_changes row in one transaction, then expires the
 // GetCasualConfig cache so forms pick the change up on their next load.
 // Rows are added and (de)activated, never renamed; rates are added, and
@@ -23,11 +24,12 @@ export interface CasualConfigAdminData {
   // Africa/Nairobi date, the date rates are picked by
   today: string;
   departments: string[];
-  locations: { id: number; name: string; isActive: boolean }[];
-  departmentLocations: { department: string; locationIds: number[] }[];
+  // casual_locations: the areas sections belong to and rates are set for
+  areas: { id: number; name: string; isActive: boolean }[];
+  // Open to every department
   sections: {
     id: number;
-    department: string;
+    areaId: number;
     name: string;
     budgetUnit: CasualBudgetUnit;
     isActive: boolean;
@@ -52,9 +54,12 @@ export interface CasualConfigAdminData {
   }[];
 }
 
-// Fixed table names, so safe to inline in SQL
+// Fixed table names, so safe to inline in SQL. The department location
+// limits and department sections (dropped by migration 044) stay listed so
+// their past changes still show.
 const CASUAL_TABLES_SQL = [
   "casual_locations",
+  "casual_sections",
   "casual_department_locations",
   "casual_department_sections",
   "casual_categories",
@@ -72,8 +77,7 @@ export async function getCasualConfigAdminData(): Promise<CasualConfigAdminData 
   const [
     [{ today }],
     departments,
-    locations,
-    departmentLocations,
+    areas,
     sections,
     categories,
     rates,
@@ -90,16 +94,10 @@ export async function getCasualConfigAdminData(): Promise<CasualConfigAdminData 
       `SELECT id, location_name AS name, is_active AS "isActive"
        FROM casual_locations ORDER BY id`,
     ),
-    query<{ department: string; locationIds: number[] }>(
-      `SELECT department_name AS department,
-       ARRAY_AGG(location_id ORDER BY location_id) AS "locationIds"
-       FROM casual_department_locations GROUP BY department_name
-       ORDER BY department_name`,
-    ),
     query<CasualConfigAdminData["sections"][number]>(
-      `SELECT id, department_name AS department, section_name AS name,
+      `SELECT id, location_id AS "areaId", section_name AS name,
        budget_unit AS "budgetUnit", is_active AS "isActive"
-       FROM casual_department_sections ORDER BY department_name, id`,
+       FROM casual_sections ORDER BY location_id, id`,
     ),
     query<{ id: number; name: string; isActive: boolean }>(
       `SELECT id, category_name AS name, is_active AS "isActive"
@@ -132,8 +130,7 @@ export async function getCasualConfigAdminData(): Promise<CasualConfigAdminData 
   return {
     today,
     departments: departments.map((row) => row.name),
-    locations,
-    departmentLocations,
+    areas,
     sections,
     categories,
     rates,
@@ -146,139 +143,92 @@ const runCasualChange = (
   work: Parameters<typeof runChange>[1],
 ): Promise<ConfigActionResult> => runChange("GetCasualConfig", work);
 
-// ---- Locations ----
+// ---- Areas ----
 
-export async function addCasualLocation(name: unknown) {
+// A new area is also a section/location of its own (a single place such as
+// a branch), named after it. Deactivate that section if the area should
+// only offer sections under it.
+export async function addCasualArea(name: unknown) {
   return runCasualChange(async (client, actor) => {
-    const locationName = cleanConfigName(name, "location");
+    const areaName = cleanConfigName(name, "area");
     const { rows } = await client.query(
       `INSERT INTO casual_locations (location_name) VALUES ($1)
        RETURNING id, location_name, is_active`,
-      [locationName],
+      [areaName],
+    );
+    const { rows: sectionRows } = await client.query(
+      `INSERT INTO casual_sections (location_id, section_name)
+       VALUES ($1, $2) RETURNING id, location_id, section_name, budget_unit, is_active`,
+      [rows[0].id, areaName],
     );
     await recordConfigChange(client, actor, {
       table: "casual_locations",
       key: rows[0].id,
       action: "create",
-      summary: `Added location "${locationName}"`,
+      summary: `Added area "${areaName}"`,
       after: rows[0],
     });
-    return `Added "${locationName}"`;
-  });
-}
-
-export async function setCasualLocationActive(id: unknown, isActive: unknown) {
-  return setActive(
-    "casual_locations",
-    "location_name",
-    "location",
-    id,
-    isActive,
-  );
-}
-
-// Locations a department may use; an empty list removes its limits, so it
-// may use every active location
-export async function setDepartmentLocationLimits(
-  department: unknown,
-  locationIds: unknown,
-) {
-  return runCasualChange(async (client, actor) => {
-    if (typeof department !== "string" || !department) {
-      throw new ConfigInputError("Choose a department");
-    }
-    if (!Array.isArray(locationIds) || !locationIds.every(isConfigId)) {
-      throw new ConfigInputError("Choose valid locations");
-    }
-    const ids = [...new Set(locationIds as number[])].sort((a, b) => a - b);
-
-    const { rowCount: departmentExists } = await client.query(
-      `SELECT 1 FROM base_departments WHERE department_name = $1`,
-      [department],
-    );
-    if (!departmentExists) throw new ConfigInputError("Choose a department");
-
-    const { rows: chosen } = await client.query<{ location_name: string }>(
-      `SELECT location_name FROM casual_locations WHERE id = ANY($1) ORDER BY id`,
-      [ids],
-    );
-    if (chosen.length !== ids.length) {
-      throw new ConfigInputError("Choose valid locations");
-    }
-
-    const { rows: before } = await client.query<{ location_id: number }>(
-      `DELETE FROM casual_department_locations WHERE department_name = $1
-       RETURNING location_id`,
-      [department],
-    );
-    if (ids.length > 0) {
-      await client.query(
-        `INSERT INTO casual_department_locations (department_name, location_id)
-         SELECT $1, UNNEST($2::int[])`,
-        [department, ids],
-      );
-    }
-
-    const names = chosen.map((row) => row.location_name).join(", ");
-    const summary =
-      ids.length > 0
-        ? `Limited ${department} to ${names}`
-        : `Removed ${department}'s location limits`;
     await recordConfigChange(client, actor, {
-      table: "casual_department_locations",
-      key: department,
-      action: "update",
-      summary,
-      before: before.map((row) => row.location_id).sort((a, b) => a - b),
-      after: ids,
+      table: "casual_sections",
+      key: sectionRows[0].id,
+      action: "create",
+      summary: `Added section/location "${areaName}" to ${areaName}`,
+      after: sectionRows[0],
     });
-    return summary;
+    return `Added "${areaName}"`;
   });
 }
 
-// ---- Sections ----
+// An inactive area's sections aren't offered either, whatever their own
+// state, and its rates stay for the requisitions that used them
+export async function setCasualAreaActive(id: unknown, isActive: unknown) {
+  return setActive("casual_locations", "location_name", "area", id, isActive);
+}
 
-// A department's first section switches it from the single
-// "<department>-<location>" section to picking from its sections
+// ---- Sections / locations ----
+
+// Named "<Area>-<name>" (Ruiru-Inbound), so the name says where it is and
+// stays unique across areas. The budget unit is fixed once added.
 export async function addCasualSection(
-  department: unknown,
+  areaId: unknown,
   name: unknown,
   budgetUnit: unknown,
 ) {
   return runCasualChange(async (client, actor) => {
-    const sectionName = cleanConfigName(name, "section");
+    const shortName = cleanConfigName(name, "section");
     if (!BUDGET_UNITS.includes(budgetUnit as CasualBudgetUnit)) {
       throw new ConfigInputError("Choose a budget unit");
     }
-    const { rowCount: departmentExists } = await client.query(
-      `SELECT 1 FROM base_departments WHERE department_name = $1`,
-      [department],
+    if (!isConfigId(areaId)) throw new ConfigInputError("Choose an area");
+    const { rows: areaRows } = await client.query<{ location_name: string }>(
+      `SELECT location_name FROM casual_locations WHERE id = $1`,
+      [areaId],
     );
-    if (typeof department !== "string" || !departmentExists) {
-      throw new ConfigInputError("Choose a department");
-    }
+    if (areaRows.length === 0) throw new ConfigInputError("Choose an area");
+    const area = areaRows[0].location_name;
+    const sectionName = `${area}-${shortName}`;
 
     const { rows } = await client.query(
-      `INSERT INTO casual_department_sections (department_name, section_name, budget_unit)
-       VALUES ($1, $2, $3) RETURNING id, department_name, section_name, budget_unit, is_active`,
-      [department, sectionName, budgetUnit],
+      `INSERT INTO casual_sections (location_id, section_name, budget_unit)
+       VALUES ($1, $2, $3) RETURNING id, location_id, section_name, budget_unit, is_active`,
+      [areaId, sectionName, budgetUnit],
     );
     await recordConfigChange(client, actor, {
-      table: "casual_department_sections",
+      table: "casual_sections",
       key: rows[0].id,
       action: "create",
-      summary: `Added section "${sectionName}" to ${department} (${budgetUnit} budget)`,
+      summary: `Added section/location "${sectionName}" to ${area} (${budgetUnit} budget)`,
       after: rows[0],
     });
-    return `Added "${sectionName}" to ${department}`;
+    return `Added "${sectionName}"`;
   });
 }
 
 export async function setCasualSectionActive(id: unknown, isActive: unknown) {
   return setActive(
-    "casual_department_sections",
+    "casual_sections",
     "section_name",
-    "section",
+    "section/location",
     id,
     isActive,
   );
@@ -368,7 +318,7 @@ export async function addCasualRate(input: {
     }
     if (!check.department_ok) throw new ConfigInputError("Choose a department");
     if (locationId !== null && !check.location) {
-      throw new ConfigInputError("Choose an active location");
+      throw new ConfigInputError("Choose an active area");
     }
     if (categoryId !== null && !check.category) {
       throw new ConfigInputError("Choose an active category");
@@ -393,7 +343,7 @@ export async function addCasualRate(input: {
       .catch((error) => {
         if (error.code === "23505") {
           throw new ConfigInputError(
-            "A rate for this department, location and category already starts on that date",
+            "A rate for this department, area and category already starts on that date",
           );
         }
         throw error;
@@ -449,10 +399,7 @@ export async function deleteCasualRate(id: unknown) {
 // ---- Shared ----
 
 async function setActive(
-  table:
-    | "casual_locations"
-    | "casual_department_sections"
-    | "casual_categories",
+  table: "casual_locations" | "casual_sections" | "casual_categories",
   nameColumn: string,
   label: string,
   id: unknown,

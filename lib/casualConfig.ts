@@ -1,28 +1,34 @@
 import type { CasualBudgetUnit } from "@/lib/casualBudgetRules";
 
-// Casual requisition config (migration 025_casual_config.sql), loaded by
+// Casual requisition config (migrations 025_casual_config.sql and
+// 044_casual_sections_by_area.sql), loaded by
 // lib/loadCasualConfig.ts. Client-safe: the form and the server both apply
 // these rules to the same config, so the estimate a submitter sees and the
 // figure the server stores can't drift apart.
 
 export interface CasualRateRule {
   department: string | null; // null = any
+  // The area (casual_locations) the rule covers - every section in it
   location: string | null;
   category: string | null;
   ratePerDay: number;
   effectiveFrom: string; // YYYY-MM-DD
 }
 
+export interface CasualSection {
+  name: string;
+  // The area it belongs to, which prices it
+  area: string;
+  budgetUnit: CasualBudgetUnit;
+  isActive: boolean;
+}
+
 export interface CasualConfig {
-  locations: { name: string; isActive: boolean }[];
-  // Departments limited to some locations; any other uses every active one
-  departmentLocations: Record<string, string[]>;
-  sections: {
-    department: string;
-    name: string;
-    budgetUnit: CasualBudgetUnit;
-    isActive: boolean;
-  }[];
+  // casual_locations, shown as "areas": what rates and sections hang off
+  areas: { name: string; isActive: boolean }[];
+  // Every section, inactive ones included (requisitions keep their names),
+  // open to every department
+  sections: CasualSection[];
   categories: { name: string; isActive: boolean }[];
   // Every rule, future-dated ones included - resolveCasualRate picks by date
   rates: CasualRateRule[];
@@ -33,67 +39,68 @@ export function nairobiToday(date: Date = new Date()): string {
   return date.toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
 }
 
-// Locations offered for a department: its limits if it has any, otherwise
-// every active location
-export function getCasualLocationsForDepartment(
-  config: CasualConfig,
-  department: string,
-): string[] {
-  const active = config.locations
-    .filter((location) => location.isActive)
-    .map((location) => location.name);
-  const allowed = config.departmentLocations[department];
-
-  return allowed ? active.filter((name) => allowed.includes(name)) : active;
-}
-
-// Whether a location may be picked for a department right now
-export function isCasualLocationAllowed(
-  config: CasualConfig,
-  department: string,
-  location: string,
-): boolean {
-  return getCasualLocationsForDepartment(config, department).includes(location);
-}
-
-// Section names offered for a department/location: its configured sections
-// if it has any, otherwise a single "<department>-<location>" section
-export function getCasualSections(
-  config: CasualConfig,
-  department: string,
-  location: string,
-): string[] {
-  if (!department || !location) return [];
-
-  const configured = config.sections.filter(
-    (section) => section.department === department,
+// The sections a new requisition may pick: active, in an active area
+export function getActiveCasualSections(config: CasualConfig): CasualSection[] {
+  const activeAreas = new Set(
+    config.areas.filter((area) => area.isActive).map((area) => area.name),
   );
-  if (configured.length === 0) return [`${department}-${location}`];
-
-  return configured
-    .filter((section) => section.isActive)
-    .map((section) => section.name);
+  return config.sections.filter(
+    (section) => section.isActive && activeAreas.has(section.area),
+  );
 }
 
-// The casual budget a section counts against. Inactive sections still map,
-// since requisitions that used them stay in the budget figures.
+export function findCasualSection(
+  config: CasualConfig,
+  sectionName: string,
+): CasualSection | undefined {
+  return config.sections.find((section) => section.name === sectionName);
+}
+
+// The budget unit a section's spend counts against for a department: the
+// section's own unit when the department has a budget in that unit for the
+// financial year (`departmentUnits`), otherwise its department budget.
+// Inactive sections still map, since requisitions that used them stay in
+// the budget figures. casualBudgetUnitSql (lib/casualBudgetUnits.ts) is the
+// SQL twin.
 export function getBudgetUnitForSection(
   config: CasualConfig,
-  department: string,
   sectionName: string,
+  departmentUnits: ReadonlySet<CasualBudgetUnit>,
 ): CasualBudgetUnit {
-  return (
-    config.sections.find(
-      (section) =>
-        section.department === department && section.name === sectionName,
-    )?.budgetUnit ?? "default"
-  );
+  const unit = findCasualSection(config, sectionName)?.budgetUnit ?? "default";
+  return departmentUnits.has(unit) ? unit : "default";
 }
 
 export function getActiveCasualCategories(config: CasualConfig): string[] {
   return config.categories
     .filter((category) => category.isActive)
     .map((category) => category.name);
+}
+
+// A section's daily rate on `date`: the rate for its area, or null when the
+// section is unknown or no rule matches
+export function resolveCasualSectionRate(
+  config: CasualConfig,
+  {
+    department,
+    sectionName,
+    category,
+    date,
+  }: {
+    department: string;
+    sectionName: string;
+    category: string | null;
+    date: string;
+  },
+): number | null {
+  const section = findCasualSection(config, sectionName);
+  if (!section) return null;
+  return resolveCasualRate(config.rates, {
+    department,
+    location: section.area,
+    category,
+    date,
+  });
 }
 
 // The daily rate for a requisition on `date`, or null when no rule matches.

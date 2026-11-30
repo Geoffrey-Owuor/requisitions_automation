@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, Plus } from "lucide-react";
+import {
+  CalendarClock,
+  ChevronRight,
+  MapPin,
+  Plus,
+  Search,
+} from "lucide-react";
 import {
   AddRow,
   Card,
@@ -24,17 +30,16 @@ import { DatePicker } from "@/components/DatePicker";
 import { Select } from "@/components/Select";
 import { CasualSettingsSkeleton } from "@/components/Skeletons/SettingsSkeleton";
 import {
+  addCasualArea,
   addCasualCategory,
-  addCasualLocation,
   addCasualRate,
   addCasualSection,
   CasualConfigAdminData,
   deleteCasualRate,
   getCasualConfigAdminData,
+  setCasualAreaActive,
   setCasualCategoryActive,
-  setCasualLocationActive,
   setCasualSectionActive,
-  setDepartmentLocationLimits,
 } from "@/serverActions/CasualConfigAdmin";
 import {
   currentCasualRates,
@@ -81,22 +86,13 @@ export default function CasualSettings() {
   return (
     <div className="space-y-4">
       <RatesCard data={data} busy={busy} run={run} confirm={setConfirmation} />
+      <SectionsCard
+        data={data}
+        busy={busy}
+        run={run}
+        confirm={setConfirmation}
+      />
       <div className="grid gap-4 lg:grid-cols-2">
-        <LocationsCard
-          data={data}
-          busy={busy}
-          run={run}
-          confirm={setConfirmation}
-        />
-        <LocationLimitsCard data={data} busy={busy} run={run} />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SectionsCard
-          data={data}
-          busy={busy}
-          run={run}
-          confirm={setConfirmation}
-        />
         <CategoriesCard
           data={data}
           busy={busy}
@@ -130,7 +126,7 @@ type CardProps = {
 function RatesCard({ data, busy, run, confirm }: CardProps) {
   const [showSuperseded, setShowSuperseded] = useState(false);
   const [department, setDepartment] = useState("");
-  const [locationId, setLocationId] = useState("");
+  const [areaId, setAreaId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [ratePerDay, setRatePerDay] = useState("");
   const tomorrow = nextDay(data.today);
@@ -153,9 +149,7 @@ function RatesCard({ data, busy, run, confirm }: CardProps) {
   ];
   const { pageItems, pagination } = useListPage(listed);
 
-  const activeLocations = data.locations.filter(
-    (location) => location.isActive,
-  );
+  const activeAreas = data.areas.filter((area) => area.isActive);
   const activeCategories = data.categories.filter(
     (category) => category.isActive,
   );
@@ -165,8 +159,7 @@ function RatesCard({ data, busy, run, confirm }: CardProps) {
 
   const scopePreview = describeCasualRateScope({
     department: department || null,
-    location:
-      activeLocations.find((l) => String(l.id) === locationId)?.name ?? null,
+    location: activeAreas.find((a) => String(a.id) === areaId)?.name ?? null,
     category:
       activeCategories.find((c) => String(c.id) === categoryId)?.name ?? null,
     ratePerDay: 0,
@@ -177,7 +170,7 @@ function RatesCard({ data, busy, run, confirm }: CardProps) {
     const added = await run(() =>
       addCasualRate({
         department: department || null,
-        locationId: locationId ? Number(locationId) : null,
+        locationId: areaId ? Number(areaId) : null,
         categoryId: categoryId ? Number(categoryId) : null,
         ratePerDay: rateValue,
         effectiveFrom,
@@ -243,7 +236,7 @@ function RatesCard({ data, busy, run, confirm }: CardProps) {
   return (
     <Card
       title="Daily rates"
-      description="Where more than one rate matches a requisition, the most specific wins: department, then location, then category. A change is a new rate from a future date - rates already in effect are never edited, and each requisition keeps the rate it was priced at."
+      description="Rates are set for an area, and price every section/location in it. Where more than one rate matches a section, the most specific wins: department, then area, then category. A change is a new rate from a future date - rates already in effect are never edited, and each section keeps the rate it was priced at."
     >
       <ul className="divide-y divide-neutral-100">
         {pageItems.map(({ rate, status }) => rateRow(rate, status))}
@@ -279,16 +272,16 @@ function RatesCard({ data, busy, run, confirm }: CardProps) {
               ]}
             />
           </Field>
-          <Field label="Location" htmlFor="rate-location">
+          <Field label="Area" htmlFor="rate-area">
             <Select
-              id="rate-location"
-              value={locationId}
-              onChange={setLocationId}
+              id="rate-area"
+              value={areaId}
+              onChange={setAreaId}
               options={[
-                { value: "", label: "Any location" },
-                ...activeLocations.map((location) => ({
-                  value: String(location.id),
-                  label: location.name,
+                { value: "", label: "Any area" },
+                ...activeAreas.map((area) => ({
+                  value: String(area.id),
+                  label: area.name,
                 })),
               ]}
             />
@@ -346,251 +339,234 @@ function RatesCard({ data, busy, run, confirm }: CardProps) {
   );
 }
 
-// ---- Locations ----
+// ---- Sections / locations ----
 
-function LocationsCard({ data, busy, run, confirm }: CardProps) {
-  const [name, setName] = useState("");
-
-  return (
-    <Card
-      title="Locations"
-      description="A deactivated location is no longer offered on new requisitions; existing ones keep it."
-    >
-      <ToggleList
-        items={data.locations}
-        busy={busy}
-        label="location"
-        confirm={confirm}
-        setActive={setCasualLocationActive}
-        run={run}
-      />
-      <AddRow
-        placeholder="New location"
-        value={name}
-        onChange={setName}
-        busy={busy}
-        onAdd={async () => {
-          if (await run(() => addCasualLocation(name))) setName("");
-        }}
-      />
-    </Card>
-  );
-}
-
-function LocationLimitsCard({ data, busy, run }: Omit<CardProps, "confirm">) {
-  const [department, setDepartment] = useState("");
-  const [selected, setSelected] = useState<number[] | null>(null);
-
-  const saved =
-    data.departmentLocations.find((row) => row.department === department)
-      ?.locationIds ?? [];
-  // Unsaved picks, or the department's saved limits
-  const chosen = selected ?? saved;
-  // Inactive locations only show while a limit still names them
-  const options = data.locations.filter(
-    (location) => location.isActive || chosen.includes(location.id),
-  );
-  const locationName = (id: number) =>
-    data.locations.find((location) => location.id === id)?.name ?? String(id);
-
-  const toggle = (id: number) =>
-    setSelected(
-      chosen.includes(id)
-        ? chosen.filter((other) => other !== id)
-        : [...chosen, id],
-    );
-
-  return (
-    <Card
-      title="Department location limits"
-      description="Departments listed here may only use their chosen locations; every other department may use every active location."
-    >
-      {data.departmentLocations.length > 0 && (
-        <ul className="space-y-1 text-sm">
-          {data.departmentLocations.map((row) => (
-            <li key={row.department} className="text-neutral-700">
-              <span className="font-medium text-neutral-900">
-                {row.department}:
-              </span>{" "}
-              {row.locationIds.map(locationName).join(", ")}
-            </li>
-          ))}
-        </ul>
-      )}
-      <Select
-        aria-label="Department"
-        placeholder="Choose a department to edit"
-        value={department}
-        onChange={(next) => {
-          setDepartment(next);
-          setSelected(null);
-        }}
-        options={data.departments.map((name) => {
-          const limited = data.departmentLocations.find(
-            (row) => row.department === name,
-          )?.locationIds.length;
-          return {
-            value: name,
-            label: name,
-            description: limited
-              ? `Limited to ${limited} location${limited === 1 ? "" : "s"}`
-              : undefined,
-          };
-        })}
-      />
-      {department && (
-        <>
-          <div className="flex flex-wrap gap-1.5">
-            {options.map((location) => {
-              const isChosen = chosen.includes(location.id);
-              return (
-                <button
-                  key={location.id}
-                  type="button"
-                  aria-pressed={isChosen}
-                  onClick={() => toggle(location.id)}
-                  className={`rounded-compact border px-3 py-1 text-xs font-medium transition-colors ${
-                    isChosen
-                      ? "border-slate-900 bg-slate-900 text-white"
-                      : "border-neutral-200 text-neutral-700 hover:border-neutral-400"
-                  }`}
-                >
-                  {location.name}
-                  {!location.isActive && " (inactive)"}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-neutral-500">
-              {chosen.length === 0
-                ? "No locations chosen: no limits, every active location."
-                : `${chosen.length} location${chosen.length === 1 ? "" : "s"} chosen.`}
-            </p>
-            <button
-              type="button"
-              disabled={busy || selected === null}
-              className={primaryButtonClass}
-              onClick={async () => {
-                if (
-                  await run(() =>
-                    setDepartmentLocationLimits(department, chosen),
-                  )
-                ) {
-                  setSelected(null);
-                }
-              }}
-            >
-              Save limits
-            </button>
-          </div>
-        </>
-      )}
-    </Card>
-  );
-}
-
-// ---- Sections ----
-
+// Every section/location, grouped by the area it's in and priced by. Open
+// to every department. Searchable, since the list is long.
 function SectionsCard({ data, busy, run, confirm }: CardProps) {
-  const [department, setDepartment] = useState("");
-  const [name, setName] = useState("");
-  const [budgetUnit, setBudgetUnit] = useState<CasualBudgetUnit>("default");
+  const [search, setSearch] = useState("");
+  const [areaName, setAreaName] = useState("");
+  const term = search.trim().toLowerCase();
 
-  const departmentsWithSections = [
-    ...new Set(data.sections.map((section) => section.department)),
-  ];
+  const groups = data.areas
+    .map((area) => {
+      const sections = data.sections.filter(
+        (section) => section.areaId === area.id,
+      );
+      const areaMatches = !term || area.name.toLowerCase().includes(term);
+      return {
+        area,
+        sections: areaMatches
+          ? sections
+          : sections.filter((section) =>
+              section.name.toLowerCase().includes(term),
+            ),
+        total: sections.length,
+        visible:
+          areaMatches ||
+          sections.some((section) => section.name.toLowerCase().includes(term)),
+      };
+    })
+    .filter((group) => group.visible);
 
   return (
     <Card
-      title="Sections"
+      title="Sections / locations"
       description={
         <>
-          A department with sections picks from them; any other gets a single
-          &quot;department-location&quot; section. A section&apos;s budget unit
-          decides which casual budget its spend counts against, and can&apos;t
-          be changed once added.
+          What a requisition picks from: one or more sections/locations, open to
+          every department. Each belongs to an area, whose rates price it. A new
+          area is also a section/location of its own; add sections under it
+          (named &quot;Area-Section&quot;) where it has more than one place. A
+          section&apos;s budget unit decides which casual budget its spend
+          counts against, for departments with a budget in that unit, and
+          can&apos;t be changed once added.
         </>
       }
     >
-      {departmentsWithSections.map((sectionDepartment) => (
-        <div key={sectionDepartment} className="space-y-1">
-          <p className="text-xs font-semibold text-neutral-700">
-            {sectionDepartment}
-          </p>
-          <ToggleList
-            items={data.sections
-              .filter((section) => section.department === sectionDepartment)
-              .map((section) => ({
-                ...section,
-                detail: BUDGET_UNIT_LABELS[section.budgetUnit],
-              }))}
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+        <input
+          type="search"
+          aria-label="Search areas and sections"
+          placeholder="Search areas and sections..."
+          className={`${inputClass} pl-9`}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      <ul className="rounded-control divide-y divide-neutral-100 border border-neutral-200">
+        {groups.map((group) => (
+          <AreaGroup
+            key={group.area.id}
+            // Searching opens every match; clearing it collapses them again
+            searchKey={term ? "search" : "browse"}
+            open={!!term}
+            area={group.area}
+            sections={group.sections}
+            total={group.total}
             busy={busy}
-            label="section"
+            run={run}
+            confirm={confirm}
+          />
+        ))}
+        {groups.length === 0 && (
+          <li className="px-3 py-4 text-sm text-neutral-500">
+            No area or section matches &quot;{search.trim()}&quot;.
+          </li>
+        )}
+      </ul>
+
+      <div className="space-y-1">
+        <p className="text-xs font-semibold text-neutral-700">Add an area</p>
+        <AddRow
+          placeholder="New area (e.g. a branch)"
+          value={areaName}
+          onChange={setAreaName}
+          busy={busy}
+          onAdd={async () => {
+            if (await run(() => addCasualArea(areaName))) setAreaName("");
+          }}
+        />
+      </div>
+    </Card>
+  );
+}
+
+function AreaGroup({
+  searchKey,
+  open,
+  area,
+  sections,
+  total,
+  busy,
+  run,
+  confirm,
+}: Omit<CardProps, "data"> & {
+  searchKey: string;
+  open: boolean;
+  area: CasualConfigAdminData["areas"][number];
+  sections: CasualConfigAdminData["sections"];
+  total: number;
+}) {
+  const [name, setName] = useState("");
+  const [budgetUnit, setBudgetUnit] = useState<CasualBudgetUnit>("default");
+  const activeCount = sections.filter((section) => section.isActive).length;
+
+  return (
+    <li>
+      <details key={searchKey} open={open || undefined} className="group">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 hover:bg-neutral-50 [&::-webkit-details-marker]:hidden">
+          <span className="flex min-w-0 items-center gap-2">
+            <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400 transition-transform group-open:rotate-90" />
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
+            <span
+              className={`truncate text-sm font-medium ${area.isActive ? "text-neutral-900" : "text-neutral-400 line-through"}`}
+            >
+              {area.name}
+            </span>
+            <span className="shrink-0 text-xs text-neutral-500">
+              {total === 1
+                ? "1 section"
+                : `${total} sections${activeCount < total ? `, ${activeCount} active` : ""}`}
+            </span>
+          </span>
+          {!area.isActive && (
+            <StatusBadge tone="grey">Inactive area</StatusBadge>
+          )}
+        </summary>
+
+        <div className="space-y-3 px-3 pt-1 pb-3 sm:pl-9">
+          <ToggleList
+            items={sections.map((section) => ({
+              ...section,
+              detail: BUDGET_UNIT_LABELS[section.budgetUnit],
+            }))}
+            busy={busy}
+            label="section/location"
             confirm={confirm}
             setActive={setCasualSectionActive}
             run={run}
           />
-        </div>
-      ))}
-      <div className="rounded-control space-y-2 bg-neutral-50 p-3">
-        <div className="grid gap-2 sm:grid-cols-3">
-          <Field label="Department" htmlFor="section-department">
-            <Select
-              id="section-department"
-              value={department}
-              onChange={setDepartment}
-              options={data.departments.map((option) => ({
-                value: option,
-                label: option,
-              }))}
-            />
-          </Field>
-          <Field label="Section name" htmlFor="section-name">
-            <input
-              id="section-name"
-              className={inputClass}
-              placeholder="e.g. Receiving"
-              value={name}
-              maxLength={100}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-          <Field label="Budget unit" htmlFor="section-budget-unit">
-            <Select
-              id="section-budget-unit"
-              value={budgetUnit}
-              onChange={(next) => setBudgetUnit(next as CasualBudgetUnit)}
-              options={Object.entries(BUDGET_UNIT_LABELS).map(
-                ([value, label]) => ({ value, label }),
-              )}
-            />
-          </Field>
-        </div>
-        {department && !departmentsWithSections.includes(department) && (
-          <p className="text-xs text-amber-700">
-            {department} has no sections yet: after this one, its requisitions
-            pick from its sections instead of getting one per location.
-          </p>
-        )}
-        <div className="flex justify-end">
-          <button
-            type="button"
-            disabled={busy || !department || !name.trim()}
-            className={primaryButtonClass}
-            onClick={async () => {
+
+          <form
+            className="rounded-control grid gap-2 bg-neutral-50 p-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
+            onSubmit={async (e) => {
+              e.preventDefault();
               if (
-                await run(() => addCasualSection(department, name, budgetUnit))
+                name.trim() &&
+                (await run(() => addCasualSection(area.id, name, budgetUnit)))
               ) {
                 setName("");
               }
             }}
           >
-            <Plus className="h-4 w-4" /> Add section
-          </button>
+            <Field
+              label={`New section in ${area.name}`}
+              htmlFor={`section-${area.id}`}
+            >
+              <div className="flex items-center">
+                <span className="rounded-l-control border border-r-0 border-neutral-200 bg-white px-2.5 py-2 text-sm text-neutral-500">
+                  {area.name}-
+                </span>
+                <input
+                  id={`section-${area.id}`}
+                  className={`${inputClass} rounded-l-none`}
+                  placeholder="e.g. Receiving"
+                  value={name}
+                  maxLength={100}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+            </Field>
+            <Field label="Budget unit" htmlFor={`section-unit-${area.id}`}>
+              <Select
+                id={`section-unit-${area.id}`}
+                value={budgetUnit}
+                onChange={(next) => setBudgetUnit(next as CasualBudgetUnit)}
+                options={Object.entries(BUDGET_UNIT_LABELS).map(
+                  ([value, label]) => ({ value, label }),
+                )}
+              />
+            </Field>
+            <button
+              type="submit"
+              disabled={busy || !name.trim()}
+              className={primaryButtonClass}
+            >
+              <Plus className="h-4 w-4" /> Add
+            </button>
+          </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-3">
+            <p className="text-xs text-neutral-500">
+              {area.isActive
+                ? "Deactivating the area stops offering every section in it."
+                : "None of this area's sections are offered while it's inactive."}
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              className={smallButtonClass}
+              onClick={() =>
+                area.isActive
+                  ? confirm({
+                      title: `Deactivate the area "${area.name}"?`,
+                      message:
+                        "None of its sections/locations will be offered on new requisitions. Requisitions that already use them keep them, its rates stay, and you can reactivate it later.",
+                      confirmLabel: "Deactivate area",
+                      action: () => setCasualAreaActive(area.id, false),
+                    })
+                  : run(() => setCasualAreaActive(area.id, true))
+              }
+            >
+              {area.isActive ? "Deactivate area" : "Reactivate area"}
+            </button>
+          </div>
         </div>
-      </div>
-    </Card>
+      </details>
+    </li>
   );
 }
 

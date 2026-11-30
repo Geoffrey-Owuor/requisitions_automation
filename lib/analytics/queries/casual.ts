@@ -48,7 +48,12 @@ const SECTIONS = `
       s.*,
       req.outcome,
       req.employee_department,
-      req.casual_location,
+      -- The section's area (casual_sections), where it is
+      COALESCE(
+        (SELECT l.location_name FROM casual_sections cs
+         JOIN casual_locations l ON l.id = cs.location_id
+         WHERE cs.section_name = s.section_name),
+        'Unknown') AS area,
       req.casual_category,
       req.request_created_at,
       s.number_of_casuals * s.engagement_days AS casual_days
@@ -100,13 +105,13 @@ const BY_DEPARTMENT_SQL = `${WITH}
   HAVING COUNT(*) FILTER (WHERE outcome IN ('approved', 'pending')) > 0
   ORDER BY approved_amount DESC, pending_amount DESC, department`;
 
-const BY_LOCATION_SQL = `${WITH}
-  SELECT casual_location AS location,
+const BY_AREA_SQL = `${WITH}
+  SELECT area,
          SUM(casual_days)::int AS casual_days,
          SUM(casual_total_amount)::float8 AS amount
   FROM sec WHERE ${APPROVED}
-  GROUP BY casual_location
-  ORDER BY amount DESC, location`;
+  GROUP BY area
+  ORDER BY amount DESC, area`;
 
 const BY_CATEGORY_SQL = `${WITH}
   SELECT COALESCE(casual_category, 'No category') AS category,
@@ -150,7 +155,7 @@ export async function loadCasualAnalytics({
     totalsRows,
     monthly,
     byDepartment,
-    byLocation,
+    byArea,
     byCategory,
     topSections,
     byStage,
@@ -178,8 +183,8 @@ export async function loadCasualAnalytics({
       approved_amount: number;
       pending_amount: number;
     }>(BY_DEPARTMENT_SQL, params),
-    query<{ location: string; casual_days: number; amount: number }>(
-      BY_LOCATION_SQL,
+    query<{ area: string; casual_days: number; amount: number }>(
+      BY_AREA_SQL,
       params,
     ),
     query<{ category: string; casual_days: number; amount: number }>(
@@ -235,8 +240,8 @@ export async function loadCasualAnalytics({
       approvedAmount: row.approved_amount,
       pendingAmount: row.pending_amount,
     })),
-    byLocation: byLocation.map((row) => ({
-      location: row.location,
+    byArea: byArea.map((row) => ({
+      area: row.area,
       casualDays: row.casual_days,
       amount: row.amount,
     })),

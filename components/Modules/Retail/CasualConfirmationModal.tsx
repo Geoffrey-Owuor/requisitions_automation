@@ -9,6 +9,7 @@ import CasualBudgetEstimate from "./CasualBudgetEstimate";
 import { SummaryStat, SummaryRow } from "@/components/SummaryStat";
 
 interface SectionDerived {
+  ratePerDay: number;
   engagementDays: number;
   totalAmount: number;
 }
@@ -17,7 +18,6 @@ interface CasualConfirmationModalProps {
   formData: CasualFormData;
   // Display name for formData.hodApprover, which holds the HOD's email
   hodApproverName: string;
-  ratePerDay: number;
   sectionDerived: SectionDerived[];
   overallTotalAmount: number;
   overallTotalCasuals: number;
@@ -31,7 +31,6 @@ interface CasualConfirmationModalProps {
 export default function CasualConfirmationModal({
   formData,
   hodApproverName,
-  ratePerDay,
   sectionDerived,
   overallTotalAmount,
   overallTotalCasuals,
@@ -48,7 +47,6 @@ export default function CasualConfirmationModal({
   const requisitionDetails: { label: string; value: string }[] = [
     { label: "Department", value: formData.department },
     { label: "HOD Approver", value: hodApproverName },
-    { label: "Location", value: formData.location },
     ...(formData.casualCategory
       ? [{ label: "Casual Category", value: formData.casualCategory }]
       : []),
@@ -123,7 +121,7 @@ export default function CasualConfirmationModal({
       {/* Sections */}
       <div className="mb-6 border-t border-[rgba(240,180,180,0.4)] pt-5">
         <p className="mb-3 text-[11px] font-semibold tracking-[0.4px] text-[#b0a0a0] uppercase">
-          Sections
+          Sections / Locations
         </p>
         <div className="flex flex-col gap-4">
           {formData.sections.map((section, index) => {
@@ -178,7 +176,7 @@ export default function CasualConfirmationModal({
                   label={
                     <>
                       {section.numberOfCasuals} casual(s) &times; KES{" "}
-                      {ratePerDay.toLocaleString()}/day &times;{" "}
+                      {(derived?.ratePerDay ?? 0).toLocaleString()}/day &times;{" "}
                       {derived?.engagementDays ?? 0} day(s)
                     </>
                   }

@@ -4,7 +4,10 @@ import { query } from "@/lib/db";
 import { CasualEmailSender } from "@/services/CasualEmailSender";
 import { getSession } from "@/lib/session";
 import { loadHodAlternates, resolveHod, sameEmail } from "@/lib/hodAssignment";
-import { INVALID_DEPARTMENT_MESSAGE, resolveDepartment } from "@/lib/departments";
+import {
+  INVALID_DEPARTMENT_MESSAGE,
+  resolveDepartment,
+} from "@/lib/departments";
 import {
   validateCasualFormData,
   CasualFormDataInput,
@@ -32,7 +35,7 @@ export async function POST(request: NextRequest) {
     // anyone could submit as their own HOD and be auto-approved
     const { name, email } = user;
 
-    const { department, hodApprover, location } = formData as CasualFormDataInput;
+    const { department, hodApprover } = formData as CasualFormDataInput;
 
     const departmentRules = await resolveDepartment(department);
 
@@ -56,7 +59,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { ratePerDay, casualCategory, computedSections } = validation;
+    const { casualCategory, computedSections } = validation;
 
     // The form sends the HOD's email; the stored name comes from hod_array
     const resolvedHod = await resolveHod(hodApprover);
@@ -76,11 +79,11 @@ export async function POST(request: NextRequest) {
     // Create the header insert query - both stages are always active (no tiering)
     const insertQuery = `
     INSERT INTO casual_requisitions
-    (submitter_email, submitter_name, employee_department, casual_location,
+    (submitter_email, submitter_name, employee_department,
     casual_category, casual_hod_approval_status, casual_hr_approval_status,
     casual_hod_approver, casual_hod_email)
     VALUES
-    ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    ($1, $2, $3, $4, $5, $6, $7, $8)
     RETURNING request_id
     `;
 
@@ -88,7 +91,6 @@ export async function POST(request: NextRequest) {
       email,
       name,
       department,
-      location,
       casualCategory,
       "pending",
       "pending",
@@ -120,7 +122,7 @@ export async function POST(request: NextRequest) {
       section.periodFrom,
       section.periodTo,
       section.engagementDays,
-      ratePerDay,
+      section.ratePerDay,
       section.totalAmount,
     ]);
 
@@ -222,10 +224,7 @@ export async function POST(request: NextRequest) {
       { status: 200 },
     );
   } catch (error) {
-    console.error(
-      "Error while trying to submit the casual requisition",
-      error,
-    );
+    console.error("Error while trying to submit the casual requisition", error);
     return NextResponse.json(
       { message: "An error occurred while trying to submit this requisition" },
       { status: 500 },

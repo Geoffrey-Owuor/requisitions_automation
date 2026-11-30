@@ -4,7 +4,10 @@ import { PoolClient } from "pg";
 import { getSession } from "@/lib/session";
 import { isUuid } from "@/lib/uuid";
 import { assignedHodNameSql, resolveHod, sameEmail } from "@/lib/hodAssignment";
-import { INVALID_DEPARTMENT_MESSAGE, resolveDepartment } from "@/lib/departments";
+import {
+  INVALID_DEPARTMENT_MESSAGE,
+  resolveDepartment,
+} from "@/lib/departments";
 import {
   validateCasualFormData,
   CasualFormDataInput,
@@ -76,15 +79,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { department, hodApprover, location } =
-      formData as CasualFormDataInput;
+    const { department, hodApprover } = formData as CasualFormDataInput;
     const config = await loadCasualConfig();
 
     client = await pool.connect();
     await client.query("BEGIN");
 
     const { rows: headerRows } = await client.query(
-      `SELECT submitter_email, employee_department, casual_location, casual_category,
+      `SELECT submitter_email, employee_department, casual_category,
        casual_hod_approver, casual_hod_email, casual_hr_approval_status, amendment_count,
        ${assignedHodNameSql("casual_hod_email", "casual_hod_approver")} AS assigned_hod_name,
        casual_hod_approval_status, casual_hod_comments, casual_hod_approval_date,
@@ -170,15 +172,14 @@ export async function POST(request: NextRequest) {
       [requestId],
     );
 
-    // Priced at today's rates; the requisition may keep a location, category
-    // or section it already has even if it's no longer offered
+    // Priced at today's rates; the requisition may keep a category or
+    // section it already has even if it's no longer offered
     const validation = validateCasualFormData(formData as CasualFormDataInput, {
       config,
       casualCategoryRequired: departmentRules.casualCategoryRequired,
       date: nairobiToday(),
       current: {
         department: header.employee_department,
-        location: header.casual_location,
         category: header.casual_category,
         sectionNames: existingSections.map((section) => section.section_name),
       },
@@ -192,7 +193,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { ratePerDay, casualCategory, computedSections } = validation;
+    const { casualCategory, computedSections } = validation;
 
     // ---- Header diff ----
     const casualCategoryChanged =
@@ -204,9 +205,6 @@ export async function POST(request: NextRequest) {
           : null,
       newDepartment:
         department !== header.employee_department ? department : null,
-      previousLocation:
-        location !== header.casual_location ? header.casual_location : null,
-      newLocation: location !== header.casual_location ? location : null,
       previousCasualCategory: casualCategoryChanged
         ? header.casual_category
         : null,
@@ -224,9 +222,7 @@ export async function POST(request: NextRequest) {
     const existingByName = new Map(
       existingSections.map((s) => [s.section_name, s]),
     );
-    const newByName = new Map(
-      computedSections.map((s) => [s.sectionName, s]),
-    );
+    const newByName = new Map(computedSections.map((s) => [s.sectionName, s]));
 
     const sectionDiffs: SectionDiffRow[] = [];
 
@@ -265,7 +261,7 @@ export async function POST(request: NextRequest) {
         next.periodFrom !== existing.period_from ||
         next.periodTo !== existing.period_to ||
         next.engagementDays !== existing.engagement_days ||
-        ratePerDay !== existing.casual_rate_per_day ||
+        next.ratePerDay !== existing.casual_rate_per_day ||
         next.totalAmount !== existing.casual_total_amount;
 
       if (changed) {
@@ -286,7 +282,7 @@ export async function POST(request: NextRequest) {
           previous_engagement_days: existing.engagement_days,
           new_engagement_days: next.engagementDays,
           previous_rate_per_day: existing.casual_rate_per_day,
-          new_rate_per_day: ratePerDay,
+          new_rate_per_day: next.ratePerDay,
           previous_total_amount: existing.casual_total_amount,
           new_total_amount: next.totalAmount,
         });
@@ -312,7 +308,7 @@ export async function POST(request: NextRequest) {
           previous_engagement_days: null,
           new_engagement_days: next.engagementDays,
           previous_rate_per_day: null,
-          new_rate_per_day: ratePerDay,
+          new_rate_per_day: next.ratePerDay,
           previous_total_amount: null,
           new_total_amount: next.totalAmount,
         });
@@ -351,12 +347,12 @@ export async function POST(request: NextRequest) {
     const { rows: insertedAmendment } = await client.query(
       `INSERT INTO casual_requisition_amendments
        (request_id, amendment_number, amended_by_email, amended_by_name, amendment_reason,
-        previous_department, new_department, previous_location, new_location,
+        previous_department, new_department,
         previous_casual_category, new_casual_category, previous_hod_approver, new_hod_approver,
         nullified_hod_status, nullified_hod_approver, nullified_hod_comments, nullified_hod_date,
         nullified_hr_status, nullified_hr_approver, nullified_hr_comments, nullified_hr_date,
         previous_total_casuals, new_total_casuals, previous_total_amount, new_total_amount)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
        RETURNING amendment_id`,
       [
         requestId,
@@ -366,8 +362,6 @@ export async function POST(request: NextRequest) {
         reason.trim(),
         headerDiff.previousDepartment,
         headerDiff.newDepartment,
-        headerDiff.previousLocation,
-        headerDiff.newLocation,
         headerDiff.previousCasualCategory,
         headerDiff.newCasualCategory,
         headerDiff.previousHodApprover,
@@ -430,17 +424,16 @@ export async function POST(request: NextRequest) {
     // Apply the amended header, and reset the approval chain to defaults
     await client.query(
       `UPDATE casual_requisitions
-       SET employee_department = $1, casual_location = $2, casual_category = $3,
-       casual_hod_approver = $4, casual_hod_email = $5,
+       SET employee_department = $1, casual_category = $2,
+       casual_hod_approver = $3, casual_hod_email = $4,
        casual_hod_approval_status = 'pending', casual_hod_comments = NULL, casual_hod_approval_date = NULL,
        casual_hod_actioned_by_email = NULL,
        casual_hr_approval_status = 'pending', casual_hr_approver = NULL, casual_hr_email = NULL,
        casual_hr_comments = NULL, casual_hr_approval_date = NULL,
-       amendment_count = $6, last_amended_at = CURRENT_TIMESTAMP
-       WHERE request_id = $7`,
+       amendment_count = $5, last_amended_at = CURRENT_TIMESTAMP
+       WHERE request_id = $6`,
       [
         department,
-        location,
         casualCategory ?? null,
         newHodName,
         newHodEmail,
@@ -475,7 +468,7 @@ export async function POST(request: NextRequest) {
           section.periodFrom,
           section.periodTo,
           section.engagementDays,
-          ratePerDay,
+          section.ratePerDay,
           section.totalAmount,
         ],
       );

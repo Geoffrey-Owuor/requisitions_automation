@@ -63,7 +63,8 @@ export interface CasualEmailDataValues {
   emailaddress: string;
   submittername: string;
   department: string;
-  location: string;
+  // Every section's name, comma-separated - they say where they are
+  sectionnames: string;
   hodapprovalstatus: string;
   hrapprovalstatus: string;
   hodapprover: string;
@@ -88,7 +89,9 @@ export const casualDataQuery = `
        submitter_email AS emailaddress,
        submitter_name AS submittername,
        employee_department AS department,
-       casual_location AS location,
+       (SELECT STRING_AGG(s.section_name, ', ' ORDER BY s.section_name)
+        FROM casual_requisition_sections s
+        WHERE s.request_id = casual_requisitions.request_id) AS sectionnames,
        casual_hod_approval_status AS hodapprovalstatus,
        casual_hr_approval_status AS hrapprovalstatus,
        casual_hod_approver AS hodapprover,
@@ -192,10 +195,7 @@ export const getCasualEmailData = cache(async (requestId: string) => {
   ]);
 
   const totalamount = sections.reduce((sum, s) => sum + s.totalamount, 0);
-  const totalcasuals = sections.reduce(
-    (sum, s) => sum + s.numberofcasuals,
-    0,
-  );
+  const totalcasuals = sections.reduce((sum, s) => sum + s.numberofcasuals, 0);
 
   return {
     ...headerResult[0],

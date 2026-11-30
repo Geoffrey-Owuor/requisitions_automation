@@ -54,7 +54,6 @@ export interface CasualApprovalModalProps {
   submitterName: string;
   submitterEmail: string;
   department: string;
-  location: string;
   requestCreatedAt: string;
   sections: CasualApprovalSection[];
   previousApprovals: PreviousApproval[];
@@ -108,7 +107,6 @@ const CasualApprovalModal = ({
   submitterName,
   submitterEmail,
   department,
-  location,
   requestCreatedAt,
   sections,
   previousApprovals,
@@ -263,11 +261,12 @@ const CasualApprovalModal = ({
               <div>
                 <SectionLabel>Requisition Information</SectionLabel>
                 <div className="flex flex-col gap-2.5">
-                  <DetailRow icon={MapPin} label="Location" value={location} />
                   <DetailRow
-                    icon={Users}
-                    label="Sections"
-                    value={String(sections.length)}
+                    icon={MapPin}
+                    label="Sections / Locations"
+                    value={sections
+                      .map((section) => section.sectionName)
+                      .join(", ")}
                   />
                   <DetailRow
                     icon={Users}
@@ -280,7 +279,7 @@ const CasualApprovalModal = ({
 
             {/* ── Sections ── */}
             <div className="mb-6 border-t border-[rgba(240,180,180,0.4)] pt-6">
-              <SectionLabel>Sections</SectionLabel>
+              <SectionLabel>Sections / Locations</SectionLabel>
               <div className="flex flex-col gap-4">
                 {sections.map((section) => (
                   <div

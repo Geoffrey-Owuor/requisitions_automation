@@ -138,7 +138,7 @@ export const CasualRequisitionPdf = ({
           </Text>
           <Text style={tw("mt-1 text-[10px] text-[#7c5a5a]")}>
             Reference: {isExternal ? requestId : pdfData.emailaddress} -{" "}
-            {pdfData.location}
+            {pdfData.department}
           </Text>
         </View>
 
@@ -166,7 +166,10 @@ export const CasualRequisitionPdf = ({
               <>
                 <PdfField label="Reference" value={requestId} />
                 <PdfField label="Department" value={pdfData.department} />
-                <PdfField label="Location" value={pdfData.location} />
+                <PdfField
+                  label="Sections / Locations"
+                  value={pdfData.sectionnames}
+                />
               </>
             ) : (
               <>
@@ -176,7 +179,10 @@ export const CasualRequisitionPdf = ({
                   value={pdfData.emailaddress}
                 />
                 <PdfField label="Department" value={pdfData.department} />
-                <PdfField label="Location" value={pdfData.location} />
+                <PdfField
+                  label="Sections / Locations"
+                  value={pdfData.sectionnames}
+                />
                 <PdfField label="HOD Approver" value={pdfData.hodapprover} />
               </>
             )}
@@ -185,7 +191,7 @@ export const CasualRequisitionPdf = ({
 
         {/* Sections */}
         <View style={tw("mb-5 border-t border-[#f0b4b4] pt-4")}>
-          <PdfSectionHeading title="Sections" />
+          <PdfSectionHeading title="Sections / Locations" />
           {pdfData.sections.map((section) => (
             <PdfSectionBlock key={section.sectionname} section={section} />
           ))}

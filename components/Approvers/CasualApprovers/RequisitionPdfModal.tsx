@@ -148,7 +148,7 @@ const RequisitionPdfModal = ({
               Casual Requisition Form
             </h1>
             <p className="mt-1 text-[13px] text-[#7c5a5a]">
-              Reference: {pdfData.emailaddress} - {pdfData.location}
+              Reference: {pdfData.emailaddress} - {pdfData.department}
             </p>
             {pdfData.amendmentcount > 0 && (
               <span className="mt-3 inline-block rounded-full bg-amber-100 px-3 py-1 text-[11px] font-semibold text-amber-700">
@@ -164,14 +164,17 @@ const RequisitionPdfModal = ({
               <Field label="Submitter" value={pdfData.submittername} />
               <Field label="Submitter Email" value={pdfData.emailaddress} />
               <Field label="Department" value={pdfData.department} />
-              <Field label="Location" value={pdfData.location} />
+              <Field
+                label="Sections / Locations"
+                value={pdfData.sectionnames}
+              />
               <Field label="HOD Approver" value={pdfData.hodapprover} />
             </div>
           </div>
 
           {/* Section 2: Sections */}
           <div className="mb-8 border-t border-[rgba(240,180,180,0.4)] pt-8">
-            <SectionHeading title="Sections" />
+            <SectionHeading title="Sections / Locations" />
             {pdfData.sections.map((section) => (
               <RequisitionSectionCard
                 key={section.sectionname}

@@ -97,7 +97,7 @@ const ApprovalPageContent = async ({
         casual_${stage}_approval_status AS approval_status,
         casual_${stage}_approver AS approver_name,
         request_created_at, submitter_name, submitter_email, employee_department,
-        casual_location, amendment_count,
+        amendment_count,
         casual_hod_approver, casual_hod_approval_status, casual_hod_comments
         FROM casual_requisitions
         WHERE request_id = $1
@@ -171,7 +171,6 @@ const ApprovalPageContent = async ({
       submitterName={requestData.submitter_name}
       submitterEmail={requestData.submitter_email}
       department={requestData.employee_department}
-      location={requestData.casual_location}
       requestCreatedAt={requestData.request_created_at}
       previousApprovals={previousApprovals}
       amendments={amendmentsResult}

@@ -2,13 +2,18 @@
 
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Pencil } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import {
   type DepartmentBudget,
   getCasualBudgetAdminData,
   saveCasualDepartmentBudget,
 } from "@/serverActions/CasualBudgetAdmin";
-import { BUDGET_UNIT_LABELS } from "@/lib/casualBudgetRules";
+import {
+  BUDGET_UNIT_LABELS,
+  type CasualBudgetUnit,
+} from "@/lib/casualBudgetRules";
+
+const BUDGET_UNIT_ORDER = Object.keys(BUDGET_UNIT_LABELS) as CasualBudgetUnit[];
 import { Select } from "@/components/Select";
 import { CasualBudgetsSettingsSkeleton } from "@/components/Skeletons/SettingsSkeleton";
 import {
@@ -197,6 +202,11 @@ function BudgetEditor({
   busy: boolean;
   run: ReturnType<typeof useSettingsRunner>["run"];
 }) {
+  // Its units, plus any added here (saved with their first figure)
+  const [units, setUnits] = useState(department.units);
+  const missingUnits = BUDGET_UNIT_ORDER.filter(
+    (unit) => !units.includes(unit),
+  );
   const [months, setMonths] = useState(() =>
     Object.fromEntries(
       department.units.map((unit) => [
@@ -221,10 +231,10 @@ function BudgetEditor({
     `${MONTH_NAMES[index]} ${index < 9 ? startYear : startYear + 1}`;
 
   const parsedMonths = Object.fromEntries(
-    department.units.map((unit) => [unit, months[unit].map(parseAmount)]),
+    units.map((unit) => [unit, months[unit].map(parseAmount)]),
   );
   const parsedBaselines = Object.fromEntries(
-    department.units.map((unit) => [unit, parseAmount(baselines[unit])]),
+    units.map((unit) => [unit, parseAmount(baselines[unit])]),
   );
   const parsedStatutory = parseAmount(statutory);
   const invalid =
@@ -254,7 +264,7 @@ function BudgetEditor({
           );
         }}
       >
-        {department.units.map((unit) => {
+        {units.map((unit) => {
           const fillValue = fill[unit] ?? "";
           const fillAmount = parseAmount(fillValue);
           return (
@@ -342,6 +352,36 @@ function BudgetEditor({
             </fieldset>
           );
         })}
+
+        {missingUnits.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs text-neutral-500">
+              Spend on a section counts against its budget unit only once the
+              department has a budget in it.
+            </p>
+            {missingUnits.map((unit) => (
+              <button
+                key={unit}
+                type="button"
+                className={smallButtonClass}
+                onClick={() => {
+                  setUnits((current) =>
+                    BUDGET_UNIT_ORDER.filter(
+                      (entry) => current.includes(entry) || entry === unit,
+                    ),
+                  );
+                  setMonths((current) => ({
+                    ...current,
+                    [unit]: Array.from({ length: 12 }, () => ""),
+                  }));
+                  setBaselines((current) => ({ ...current, [unit]: "" }));
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" /> Add {BUDGET_UNIT_LABELS[unit]}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="w-full sm:w-56">

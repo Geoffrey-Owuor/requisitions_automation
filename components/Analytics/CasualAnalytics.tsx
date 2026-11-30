@@ -214,14 +214,14 @@ export default function CasualAnalytics({
           )}
 
           <ChartCard
-            title="Approved amount by location"
+            title="Approved amount by area"
             subtitle="With the casual-days behind it"
-            isEmpty={data.byLocation.length === 0}
+            isEmpty={data.byArea.length === 0}
             emptyText="No approved requisitions for these filters"
             table={{
-              columns: ["Location", "Casual-days", "Amount (KES)"],
-              rows: data.byLocation.map((row) => [
-                row.location,
+              columns: ["Area", "Casual-days", "Amount (KES)"],
+              rows: data.byArea.map((row) => [
+                row.area,
                 row.casualDays,
                 row.amount,
               ]),
@@ -230,8 +230,8 @@ export default function CasualAnalytics({
             <BarList
               color={SERIES.approved}
               formatValue={formatKes}
-              items={data.byLocation.map((row) => ({
-                label: row.location,
+              items={data.byArea.map((row) => ({
+                label: row.area,
                 value: row.amount,
                 detail: `(${plural(row.casualDays, "casual-day")})`,
               }))}

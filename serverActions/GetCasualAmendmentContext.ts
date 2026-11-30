@@ -36,12 +36,11 @@ export async function getCasualAmendmentContext(
     casual_hr_approval_status: string;
     amendment_count: number;
     employee_department: string;
-    casual_location: string;
     casual_category: string | null;
     casual_hod_email: string;
   }>(
     `SELECT submitter_email, casual_hr_approval_status, amendment_count,
-     employee_department, casual_location, casual_category,
+     employee_department, casual_category,
      casual_hod_email
      FROM casual_requisitions WHERE request_id = $1`,
     [requestId],
@@ -83,7 +82,6 @@ export async function getCasualAmendmentContext(
     department: header.employee_department,
     // The form holds the assigned HOD's email (see hodNameLabel)
     hodApprover: header.casual_hod_email,
-    location: header.casual_location,
     casualCategory: header.casual_category ?? undefined,
     sections: sections.map((section) => ({
       sectionName: section.section_name,

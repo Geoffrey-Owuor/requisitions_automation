@@ -10,6 +10,10 @@ import {
 } from "@/lib/casualBudgetRules";
 import { CasualConfig, getBudgetUnitForSection } from "@/lib/casualConfig";
 import { loadCasualConfig } from "@/lib/loadCasualConfig";
+import {
+  casualBudgetUnitSql,
+  loadDepartmentBudgetUnits,
+} from "@/lib/casualBudgetUnits";
 
 // No session/auth check here on purpose: this is read-only budget aggregate
 // data (no PII), and it's called both from the authenticated submission
@@ -54,26 +58,39 @@ export interface CasualBudgetUnitEstimate {
 
 // A submission's sections are grouped by (budget unit, financial year) -
 // almost always a single group, but a submission whose sections' engagement
-// periods straddle Operations' Bond/Warehouse split and/or a FY boundary
-// gets one estimate per group rather than conflating them.
-function groupSectionsByUnitAndFY(
+// periods straddle a department's budget units (Operations' Bond/Warehouse)
+// and/or a FY boundary gets one estimate per group rather than conflating
+// them.
+async function groupSectionsByUnitAndFY(
   config: CasualConfig,
   department: string,
   sections: CasualBudgetSectionInput[],
 ) {
   const groups = new Map<
     string,
-    { unit: CasualBudgetUnit; financialYear: string; sections: CasualBudgetSectionInput[] }
+    {
+      unit: CasualBudgetUnit;
+      financialYear: string;
+      sections: CasualBudgetSectionInput[];
+    }
   >();
+  // The units the department has a budget in, per financial year
+  const unitsByYear = new Map<string, Promise<Set<CasualBudgetUnit>>>();
 
   for (const section of sections) {
     if (!section.periodFrom) continue;
+    const financialYear = getFinancialYear(toLocalDate(section.periodFrom));
+    if (!unitsByYear.has(financialYear)) {
+      unitsByYear.set(
+        financialYear,
+        loadDepartmentBudgetUnits(department, financialYear),
+      );
+    }
     const unit = getBudgetUnitForSection(
       config,
-      department,
       section.sectionName,
+      await unitsByYear.get(financialYear)!,
     );
-    const financialYear = getFinancialYear(toLocalDate(section.periodFrom));
     const key = `${unit}::${financialYear}`;
     const group = groups.get(key) ?? { unit, financialYear, sections: [] };
     group.sections.push(section);
@@ -89,7 +106,7 @@ export async function getCasualBudgetEstimate({
 }: CasualBudgetEstimateInput): Promise<CasualBudgetUnitEstimate[]> {
   if (!department || sections.length === 0) return [];
 
-  const groups = groupSectionsByUnitAndFY(
+  const groups = await groupSectionsByUnitAndFY(
     await loadCasualConfig(),
     department,
     sections,
@@ -130,18 +147,13 @@ export async function getCasualBudgetEstimate({
            SUM(s.casual_total_amount + s.number_of_casuals * $4::numeric) AS spend
          FROM casual_requisition_sections s
          JOIN casual_requisitions c ON c.request_id = s.request_id
-         -- The SQL twin of getBudgetUnitForSection: the section's configured
-         -- unit (inactive sections included), 'default' when it has none
-         LEFT JOIN casual_department_sections ds
-           ON ds.department_name = c.employee_department
-          AND ds.section_name = s.section_name
          WHERE c.employee_department = $1
            AND c.casual_hod_approval_status = 'approved'
            AND c.casual_hr_approval_status = 'approved'
            AND s.engagement_period_from BETWEEN $2 AND $3
-           AND COALESCE(ds.budget_unit, 'default') = $5
+           AND ${casualBudgetUnitSql("s", "c.employee_department", "$6")} = $5
          GROUP BY 1`,
-        [department, start, end, statutoryCostPerCasual, unit],
+        [department, start, end, statutoryCostPerCasual, unit, financialYear],
       );
 
       const budgetByMonth = new Map(

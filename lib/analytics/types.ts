@@ -156,7 +156,8 @@ export type CasualAnalytics = {
     pendingAmount: number;
   }[];
   // Approved sections
-  byLocation: { location: string; casualDays: number; amount: number }[];
+  // By the area each section is in
+  byArea: { area: string; casualDays: number; amount: number }[];
   byCategory: { category: string; casualDays: number; amount: number }[];
   topSections: {
     section: string;

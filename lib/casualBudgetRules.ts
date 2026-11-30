@@ -52,6 +52,6 @@ export function getFinancialYearDateRange(financialYear: string): {
   return { start: `${startYear}-04-01`, end: `${startYear + 1}-03-31` };
 }
 
-// A section's budget unit comes from casual_department_sections.budget_unit
-// (getBudgetUnitForSection in lib/casualConfig.ts); a department without
-// configured sections is always 'default'.
+// A section's budget unit comes from casual_sections.budget_unit, and applies
+// to a department only while it has a budget in that unit
+// (getBudgetUnitForSection in lib/casualConfig.ts, casualBudgetUnitSql).

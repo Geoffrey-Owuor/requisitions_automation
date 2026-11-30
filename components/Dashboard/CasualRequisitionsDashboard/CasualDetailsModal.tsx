@@ -132,10 +132,10 @@ export const CasualDetailsModal = ({
           <MapPin size={16} className="mt-1 shrink-0 text-emerald-500" />
           <div>
             <p className="text-[10px] font-bold tracking-wider text-emerald-500 uppercase">
-              Location
+              Sections / Locations
             </p>
             <p className="text-sm font-medium text-[#1e1b1b]">
-              {data.casual_location}
+              {data.section_names}
             </p>
           </div>
         </div>
@@ -156,7 +156,7 @@ export const CasualDetailsModal = ({
       <div className="mt-4">
         <div className="mb-2 flex items-center gap-2 text-xs font-bold tracking-tighter text-emerald-500 uppercase">
           <Users size={14} />
-          Sections
+          Sections / Locations
         </div>
         {detailsQuery.isPending ? (
           <DetailCardsSkeleton

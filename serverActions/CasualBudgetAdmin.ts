@@ -20,8 +20,11 @@ import {
 // "2026-2027"), each department's monthly budget per budget unit, its
 // statutory cost per casual and the one-time baseline spend (migration
 // 012). Only the budget estimate shown on casual requisitions reads these,
-// uncached, so no tag is expired. A department's budget units are those of
-// its casual sections, or "default" when it has none.
+// uncached, so no tag is expired. A department's budget units are those it
+// has figures in, or its department budget ("default") when it has none;
+// the page can add a unit, which takes effect once a figure is saved in it. Spend on a
+// section counts against the section's unit only while the department has
+// a budget in it (lib/casualBudgetUnits.ts).
 
 const BUDGET_TABLES = [
   "casual_department_budgets",
@@ -29,6 +32,7 @@ const BUDGET_TABLES = [
   "casual_department_baseline_spend",
 ];
 const MAX_AMOUNT = 1_000_000_000;
+const BUDGET_UNITS: CasualBudgetUnit[] = ["default", "warehouse", "bond"];
 
 export interface DepartmentBudget {
   department: string;
@@ -59,7 +63,8 @@ const shiftYear = (financialYear: string, by: number) => {
 // Calendar month (1-12) of each Apr -> Mar slot
 const MONTH_ORDER = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3];
 
-// Every department's budget units, from its casual sections
+// Every department's budget units: those it has figures in (any financial
+// year), in BUDGET_UNITS order, or "default" alone when it has none
 async function loadDepartmentUnits(
   client: Pool | PoolClient,
   department?: string,
@@ -69,13 +74,24 @@ async function loadDepartmentUnits(
     units: CasualBudgetUnit[];
   }>(
     `SELECT d.department_name AS department,
-     COALESCE(ARRAY_AGG(DISTINCT s.budget_unit::text)
-       FILTER (WHERE s.id IS NOT NULL), ARRAY['default']) AS units
+     ARRAY(
+       SELECT u FROM UNNEST($2::text[]) WITH ORDINALITY AS t(u, n)
+       WHERE (u = 'default' AND NOT EXISTS (
+                 SELECT 1 FROM casual_department_budgets b
+                 WHERE b.department_name = d.department_name
+                 UNION ALL
+                 SELECT 1 FROM casual_department_baseline_spend bl
+                 WHERE bl.department_name = d.department_name))
+          OR EXISTS (SELECT 1 FROM casual_department_budgets b
+                     WHERE b.department_name = d.department_name AND b.budget_unit = u)
+          OR EXISTS (SELECT 1 FROM casual_department_baseline_spend bl
+                     WHERE bl.department_name = d.department_name AND bl.budget_unit = u)
+       ORDER BY n
+     ) AS units
      FROM base_departments d
-     LEFT JOIN casual_department_sections s ON s.department_name = d.department_name
      WHERE d.is_active OR d.department_name = $1
-     GROUP BY d.department_name ORDER BY d.department_name`,
-    [department ?? null],
+     ORDER BY d.department_name`,
+    [department ?? null, BUDGET_UNITS],
   );
   return rows;
 }
@@ -199,7 +215,13 @@ export async function saveCasualDepartmentBudget(input: {
 
     const monthInput = (months ?? {}) as Record<string, unknown>;
     const baselineInput = (baselines ?? {}) as Record<string, unknown>;
-    for (const unit of entry.units) {
+    // Its units, plus any the page added (a known unit it sent figures for)
+    const units = BUDGET_UNITS.filter(
+      (unit) =>
+        entry.units.includes(unit) ||
+        Object.prototype.hasOwnProperty.call(monthInput, unit),
+    );
+    for (const unit of units) {
       const values = monthInput[unit];
       if (
         !Array.isArray(values) ||
@@ -220,7 +242,7 @@ export async function saveCasualDepartmentBudget(input: {
 
     const before = await snapshot(client, department, financialYear);
 
-    for (const unit of entry.units) {
+    for (const unit of units) {
       const values = monthInput[unit] as (number | null)[];
       for (const [index, amount] of values.entries()) {
         const month = MONTH_ORDER[index];
