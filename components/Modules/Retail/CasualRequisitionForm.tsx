@@ -43,6 +43,7 @@ import { useReportUnsavedChanges } from "@/components/Dashboard/UnsavedChangesGu
 import { scrollPageToTop } from "@/utils/scrollPageToTop";
 import { myRequisitionsHref } from "@/lib/dashboardTables";
 import { isSameFormValue } from "@/lib/formChanges";
+import { SummaryStat } from "@/components/SummaryStat";
 
 // ---- Types ----
 export interface CasualSectionFormData {
@@ -695,16 +696,15 @@ export default function CasualRequisitionForm({
                     <Wallet size={16} /> Overall Summary
                   </h2>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div className="rounded-surface flex items-center justify-between border border-rose-700/30 bg-linear-to-r from-rose-900/80 to-rose-800/80 px-5 py-5 font-semibold text-rose-50">
-                      <span>Total Casuals</span>
-                      <span className="text-xl">{overallTotalCasuals}</span>
-                    </div>
-                    <div className="rounded-surface flex items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-5 py-5 font-semibold text-white shadow-lg">
-                      <span>Total (KES)</span>
-                      <span className="text-xl">
-                        {overallTotalAmount.toLocaleString()}
-                      </span>
-                    </div>
+                    <SummaryStat
+                      label="Total Casuals"
+                      value={overallTotalCasuals}
+                    />
+                    <SummaryStat
+                      label="Total (KES)"
+                      value={overallTotalAmount.toLocaleString()}
+                      emphasis
+                    />
                   </div>
                 </div>
               )}
@@ -882,9 +882,9 @@ function SectionFieldset({
             {engagementDays}
           </p>
         </div>
-        <div className="rounded-control bg-linear-to-r from-slate-800 to-rose-900 px-3 py-3 text-center text-white">
-          <p className="text-[11px] text-white/70">Total (KES)</p>
-          <p className="mt-0.5 text-[14px] font-semibold">
+        <div className="rounded-control border border-l-[3px] border-gray-100 border-l-rose-700 bg-gray-50 px-3 py-3 text-center">
+          <p className="text-[11px] text-[#7c5a5a]">Total (KES)</p>
+          <p className="mt-0.5 text-[14px] font-semibold text-[#1e1b1b] tabular-nums">
             {totalAmount.toLocaleString()}
           </p>
         </div>

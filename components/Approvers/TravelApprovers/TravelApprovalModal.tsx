@@ -41,6 +41,7 @@ import {
   oppositeHrStatus,
   TravelPushbackValues,
 } from "@/lib/travelPushback";
+import { SummaryStat } from "@/components/SummaryStat";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -390,26 +391,17 @@ const TravelApprovalModal = ({
               )}
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-surface flex flex-wrap items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-5 py-4 text-white">
-                  <div className="flex items-center gap-1.5">
-                    <BadgeDollarSign className="h-4 w-4 text-white/60" />
-                    <span className="text-[13px] text-white/70">Total</span>
-                  </div>
-                  <span className="text-[16px] font-semibold">
-                    KES {travelTotalCost.toLocaleString()}
-                  </span>
-                </div>
-                <div className="rounded-surface flex flex-wrap items-center justify-between bg-rose-800 px-5 py-4 text-rose-50">
-                  <div className="flex items-center gap-1.5">
-                    <TrendingUp className="h-4 w-4 text-rose-300" />
-                    <span className="text-[13px] text-rose-200">
-                      Approval Tier
-                    </span>
-                  </div>
-                  <span className="text-[16px] font-semibold">
-                    {travelApprovalTier}
-                  </span>
-                </div>
+                <SummaryStat
+                  icon={<BadgeDollarSign className="h-3.5 w-3.5" />}
+                  label="Total"
+                  value={`KES ${travelTotalCost.toLocaleString()}`}
+                  emphasis
+                />
+                <SummaryStat
+                  icon={<TrendingUp className="h-3.5 w-3.5" />}
+                  label="Approval Tier"
+                  value={travelApprovalTier}
+                />
               </div>
             </div>
 

@@ -6,6 +6,7 @@ import { dateFormatter } from "@/public/assets";
 import { useUser } from "@/context/UserContext";
 import { initialsHelper } from "@/public/assets";
 import CasualBudgetEstimate from "./CasualBudgetEstimate";
+import { SummaryStat, SummaryRow } from "@/components/SummaryStat";
 
 interface SectionDerived {
   engagementDays: number;
@@ -173,16 +174,16 @@ export default function CasualConfirmationModal({
                   </p>
                 </div>
 
-                <div className="rounded-control flex items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-4 py-3 text-white">
-                  <span className="text-[12px]">
-                    {section.numberOfCasuals} casual(s) &times; KES{" "}
-                    {ratePerDay.toLocaleString()}/day &times;{" "}
-                    {derived?.engagementDays ?? 0} day(s)
-                  </span>
-                  <span className="text-[15px] font-semibold">
-                    KES {(derived?.totalAmount ?? 0).toLocaleString()}
-                  </span>
-                </div>
+                <SummaryRow
+                  label={
+                    <>
+                      {section.numberOfCasuals} casual(s) &times; KES{" "}
+                      {ratePerDay.toLocaleString()}/day &times;{" "}
+                      {derived?.engagementDays ?? 0} day(s)
+                    </>
+                  }
+                  value={`KES ${(derived?.totalAmount ?? 0).toLocaleString()}`}
+                />
               </div>
             );
           })}
@@ -195,16 +196,12 @@ export default function CasualConfirmationModal({
           Overall Summary
         </p>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="rounded-surface flex items-center justify-between border border-rose-700/30 bg-linear-to-r from-rose-900/80 to-rose-800/80 px-5 py-5 font-semibold text-rose-50">
-            <span>Total Casuals</span>
-            <span className="text-xl">{overallTotalCasuals}</span>
-          </div>
-          <div className="rounded-surface flex items-center justify-between bg-linear-to-r from-slate-800 to-rose-900 px-5 py-5 font-semibold text-white shadow-lg">
-            <span>Total (KES)</span>
-            <span className="text-xl">
-              KES {overallTotalAmount.toLocaleString()}
-            </span>
-          </div>
+          <SummaryStat label="Total Casuals" value={overallTotalCasuals} />
+          <SummaryStat
+            label="Total (KES)"
+            value={`KES ${overallTotalAmount.toLocaleString()}`}
+            emphasis
+          />
         </div>
       </div>
 

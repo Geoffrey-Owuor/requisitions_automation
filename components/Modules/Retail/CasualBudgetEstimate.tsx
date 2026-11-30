@@ -6,6 +6,7 @@ import {
   getCasualBudgetEstimate,
   CasualBudgetSectionInput,
 } from "@/serverActions/GetCasualBudgetEstimate";
+import { SummaryRow } from "@/components/SummaryStat";
 
 // Shared between the submission confirmation step and the approver modal so
 // both show the same budget-vs-spend breakdown for a casual requisition's
@@ -126,16 +127,12 @@ export default function CasualBudgetEstimate({
                 })}
               </div>
 
-              <div className="rounded-control flex flex-wrap items-center justify-between gap-2 bg-linear-to-r from-slate-800 to-rose-900 px-4 py-3 text-white">
-                <span className="flex items-center gap-1.5 text-[12px] text-white/70">
-                  <TrendingUp className="h-3.5 w-3.5" />
-                  Yearly projected / budget
-                </span>
-                <span className="text-[14px] font-semibold">
-                  {formatKES(estimate.yearly.projectedSpend)} /{" "}
-                  {formatKES(estimate.yearly.budgetAmount)}
-                </span>
-              </div>
+              <SummaryRow
+                icon={<TrendingUp className="h-3.5 w-3.5" />}
+                label="Yearly projected / budget"
+                value={`${formatKES(estimate.yearly.projectedSpend)} / ${formatKES(estimate.yearly.budgetAmount)}`}
+                emphasis
+              />
             </div>
           );
         })}
