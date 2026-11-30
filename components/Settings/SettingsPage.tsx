@@ -5,7 +5,6 @@ import {
   BriefcaseBusiness,
   Building2,
   HandCoins,
-  PiggyBank,
   HardHat,
   History,
   Monitor,
@@ -22,7 +21,6 @@ import {
 import ApproversSettings from "./ApproversSettings";
 import AdvanceSettings from "./AdvanceSettings";
 import AuditLogSettings from "./AuditLogSettings";
-import CasualBudgetsSettings from "./CasualBudgetsSettings";
 import CasualSettings from "./CasualSettings";
 import DepartmentsSettings from "./DepartmentsSettings";
 import EmployeeSettings from "./EmployeeSettings";
@@ -73,12 +71,6 @@ const TAB_GROUPS: { label: string; tabs: SettingsTab[] }[] = [
         Panel: TravelSettings,
       },
       { key: "casual", label: "Casual", Icon: HardHat, Panel: CasualSettings },
-      {
-        key: "casual-budgets",
-        label: "Casual budgets",
-        Icon: PiggyBank,
-        Panel: CasualBudgetsSettings,
-      },
       { key: "it", label: "IT", Icon: Monitor, Panel: ItSettings },
       {
         key: "employee",

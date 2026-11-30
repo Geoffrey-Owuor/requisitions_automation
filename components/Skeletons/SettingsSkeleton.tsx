@@ -350,39 +350,6 @@ export function EmployeeSettingsSkeleton() {
   );
 }
 
-export function CasualBudgetsSettingsSkeleton() {
-  return (
-    <SettingsSkeletonFrame label="Loading the casual budgets">
-      <CardSkeleton>
-        <div className="w-full sm:w-56">
-          <FieldSkeleton />
-        </div>
-        <div className="divide-y divide-neutral-100">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="flex items-center gap-4 py-2.5">
-              <div className={`h-3.5 w-32 ${bar}`} />
-              <div className={`h-3.5 w-24 ${softBar}`} />
-              <div className={`h-3.5 w-20 ${softBar}`} />
-              <div className="h-5 w-16 rounded-full bg-neutral-100" />
-              <div className="rounded-compact ml-auto h-6 w-14 border border-neutral-200" />
-            </div>
-          ))}
-        </div>
-      </CardSkeleton>
-      <CardSkeleton>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-          {Array.from({ length: 12 }, (_, i) => (
-            <FieldSkeleton key={i} />
-          ))}
-        </div>
-        <div className="flex justify-end">
-          <div className="rounded-control h-10 w-32 bg-neutral-200" />
-        </div>
-      </CardSkeleton>
-    </SettingsSkeletonFrame>
-  );
-}
-
 export function AdvanceSettingsSkeleton() {
   return (
     <SettingsSkeletonFrame label="Loading the salary advance settings">

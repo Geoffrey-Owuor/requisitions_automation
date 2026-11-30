@@ -10,7 +10,6 @@ import {
   runConfigChange as runChange,
   type ConfigActionResult,
 } from "@/lib/configAdminAccess";
-import type { CasualBudgetUnit } from "@/lib/casualBudgetRules";
 
 // The Settings page's Casual tab: reads and writes the casual config tables
 // (migrations 025 and 044: areas, sections/locations, categories, rates).
@@ -31,7 +30,6 @@ export interface CasualConfigAdminData {
     id: number;
     areaId: number;
     name: string;
-    budgetUnit: CasualBudgetUnit;
     isActive: boolean;
   }[];
   categories: { id: number; name: string; isActive: boolean }[];
@@ -68,7 +66,6 @@ const CASUAL_TABLES_SQL = [
   .map((table) => `'${table}'`)
   .join(", ");
 
-const BUDGET_UNITS: CasualBudgetUnit[] = ["default", "warehouse", "bond"];
 const MAX_RATE_PER_DAY = 1_000_000;
 
 export async function getCasualConfigAdminData(): Promise<CasualConfigAdminData | null> {
@@ -96,7 +93,7 @@ export async function getCasualConfigAdminData(): Promise<CasualConfigAdminData 
     ),
     query<CasualConfigAdminData["sections"][number]>(
       `SELECT id, location_id AS "areaId", section_name AS name,
-       budget_unit AS "budgetUnit", is_active AS "isActive"
+       is_active AS "isActive"
        FROM casual_sections ORDER BY location_id, id`,
     ),
     query<{ id: number; name: string; isActive: boolean }>(
@@ -158,7 +155,7 @@ export async function addCasualArea(name: unknown) {
     );
     const { rows: sectionRows } = await client.query(
       `INSERT INTO casual_sections (location_id, section_name)
-       VALUES ($1, $2) RETURNING id, location_id, section_name, budget_unit, is_active`,
+       VALUES ($1, $2) RETURNING id, location_id, section_name, is_active`,
       [rows[0].id, areaName],
     );
     await recordConfigChange(client, actor, {
@@ -188,17 +185,10 @@ export async function setCasualAreaActive(id: unknown, isActive: unknown) {
 // ---- Sections / locations ----
 
 // Named "<Area>-<name>" (Ruiru-Inbound), so the name says where it is and
-// stays unique across areas. The budget unit is fixed once added.
-export async function addCasualSection(
-  areaId: unknown,
-  name: unknown,
-  budgetUnit: unknown,
-) {
+// stays unique across areas.
+export async function addCasualSection(areaId: unknown, name: unknown) {
   return runCasualChange(async (client, actor) => {
     const shortName = cleanConfigName(name, "section");
-    if (!BUDGET_UNITS.includes(budgetUnit as CasualBudgetUnit)) {
-      throw new ConfigInputError("Choose a budget unit");
-    }
     if (!isConfigId(areaId)) throw new ConfigInputError("Choose an area");
     const { rows: areaRows } = await client.query<{ location_name: string }>(
       `SELECT location_name FROM casual_locations WHERE id = $1`,
@@ -209,15 +199,15 @@ export async function addCasualSection(
     const sectionName = `${area}-${shortName}`;
 
     const { rows } = await client.query(
-      `INSERT INTO casual_sections (location_id, section_name, budget_unit)
-       VALUES ($1, $2, $3) RETURNING id, location_id, section_name, budget_unit, is_active`,
-      [areaId, sectionName, budgetUnit],
+      `INSERT INTO casual_sections (location_id, section_name)
+       VALUES ($1, $2) RETURNING id, location_id, section_name, is_active`,
+      [areaId, sectionName],
     );
     await recordConfigChange(client, actor, {
       table: "casual_sections",
       key: rows[0].id,
       action: "create",
-      summary: `Added section/location "${sectionName}" to ${area} (${budgetUnit} budget)`,
+      summary: `Added section/location "${sectionName}" to ${area}`,
       after: rows[0],
     });
     return `Added "${sectionName}"`;

@@ -2,7 +2,6 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { query } from "@/lib/db";
 import type { CasualConfig, CasualRateRule } from "@/lib/casualConfig";
-import type { CasualBudgetUnit } from "@/lib/casualBudgetRules";
 
 // The whole casual config (migrations 025_casual_config.sql and
 // 044_casual_sections_by_area.sql), inactive rows and future-dated rates
@@ -18,10 +17,9 @@ export const loadCasualConfig = unstable_cache(
       query<{
         section_name: string;
         area: string;
-        budget_unit: CasualBudgetUnit;
         is_active: boolean;
       }>(
-        `SELECT s.section_name, l.location_name AS area, s.budget_unit, s.is_active
+        `SELECT s.section_name, l.location_name AS area, s.is_active
          FROM casual_sections s JOIN casual_locations l ON l.id = s.location_id
          ORDER BY l.id, s.id`,
       ),
@@ -48,7 +46,6 @@ export const loadCasualConfig = unstable_cache(
       sections: sections.map((row) => ({
         name: row.section_name,
         area: row.area,
-        budgetUnit: row.budget_unit,
         isActive: row.is_active,
       })),
       categories: categories.map((row) => ({
@@ -66,7 +63,7 @@ export const loadCasualConfig = unstable_cache(
       ),
     };
   },
-  ["casual_config_v2"],
+  ["casual_config_v3"],
   {
     revalidate: 3600,
     tags: ["GetCasualConfig"],

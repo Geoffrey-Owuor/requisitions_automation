@@ -45,10 +45,6 @@ import {
   currentCasualRates,
   describeCasualRateScope,
 } from "@/lib/casualConfig";
-import {
-  BUDGET_UNIT_LABELS,
-  type CasualBudgetUnit,
-} from "@/lib/casualBudgetRules";
 import type { ConfigActionResult } from "@/lib/configAdminAccess";
 
 const ADMIN_KEY = ["CasualConfigAdmin"];
@@ -377,10 +373,7 @@ function SectionsCard({ data, busy, run, confirm }: CardProps) {
           What a requisition picks from: one or more sections/locations, open to
           every department. Each belongs to an area, whose rates price it. A new
           area is also a section/location of its own; add sections under it
-          (named &quot;Area-Section&quot;) where it has more than one place. A
-          section&apos;s budget unit decides which casual budget its spend
-          counts against, for departments with a budget in that unit, and
-          can&apos;t be changed once added.
+          (named &quot;Area-Section&quot;) where it has more than one place.
         </>
       }
     >
@@ -451,12 +444,11 @@ function AreaGroup({
   total: number;
 }) {
   const [name, setName] = useState("");
-  const [budgetUnit, setBudgetUnit] = useState<CasualBudgetUnit>("default");
   const activeCount = sections.filter((section) => section.isActive).length;
 
   return (
-    // The hover background follows the list's rounded corners (the list
-    // can't clip it: the add form's dropdown has to overflow it)
+    // The hover background follows the list's rounded corners itself, so
+    // the list needn't clip (and cut off anything that overflows it)
     <li className="last:[&_details:not([open])_summary]:rounded-b-[calc(var(--radius-control)-1px)] first:[&_summary]:rounded-t-[calc(var(--radius-control)-1px)]">
       <details key={searchKey} open={open || undefined} className="group">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 hover:bg-neutral-50 [&::-webkit-details-marker]:hidden">
@@ -481,10 +473,7 @@ function AreaGroup({
 
         <div className="space-y-3 px-3 pt-1 pb-3 sm:pl-9">
           <ToggleList
-            items={sections.map((section) => ({
-              ...section,
-              detail: BUDGET_UNIT_LABELS[section.budgetUnit],
-            }))}
+            items={sections}
             busy={busy}
             label="section/location"
             confirm={confirm}
@@ -493,12 +482,12 @@ function AreaGroup({
           />
 
           <form
-            className="rounded-control grid gap-2 bg-neutral-50 p-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
+            className="rounded-control grid gap-2 bg-neutral-50 p-3 sm:grid-cols-[1fr_auto] sm:items-end"
             onSubmit={async (e) => {
               e.preventDefault();
               if (
                 name.trim() &&
-                (await run(() => addCasualSection(area.id, name, budgetUnit)))
+                (await run(() => addCasualSection(area.id, name)))
               ) {
                 setName("");
               }
@@ -521,16 +510,6 @@ function AreaGroup({
                   onChange={(e) => setName(e.target.value)}
                 />
               </div>
-            </Field>
-            <Field label="Budget unit" htmlFor={`section-unit-${area.id}`}>
-              <Select
-                id={`section-unit-${area.id}`}
-                value={budgetUnit}
-                onChange={(next) => setBudgetUnit(next as CasualBudgetUnit)}
-                options={Object.entries(BUDGET_UNIT_LABELS).map(
-                  ([value, label]) => ({ value, label }),
-                )}
-              />
             </Field>
             <button
               type="submit"

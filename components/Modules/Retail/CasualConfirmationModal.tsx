@@ -5,7 +5,7 @@ import { CasualFormData } from "./CasualRequisitionForm";
 import { dateFormatter } from "@/public/assets";
 import { useUser } from "@/context/UserContext";
 import { initialsHelper } from "@/public/assets";
-import CasualBudgetEstimate from "./CasualBudgetEstimate";
+import CasualSpendOverview from "./CasualSpendOverview";
 import { SummaryStat, SummaryRow } from "@/components/SummaryStat";
 
 interface SectionDerived {
@@ -92,12 +92,10 @@ export default function CasualConfirmationModal({
         </span>
       </div>
 
-      {/* Budget Impact */}
-      <CasualBudgetEstimate
+      {/* Spend Overview */}
+      <CasualSpendOverview
         department={formData.department}
         sections={formData.sections.map((section, index) => ({
-          sectionName: section.sectionName,
-          numberOfCasuals: Number(section.numberOfCasuals) || 0,
           totalAmount: sectionDerived[index]?.totalAmount ?? 0,
           periodFrom: section.periodFrom,
         }))}

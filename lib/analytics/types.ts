@@ -127,7 +127,7 @@ export type TravelAnalytics = {
 export type CasualStage = "hod" | "hr";
 
 // Amounts are the sections' stored totals (rate x days x casuals) as
-// currently stored, without statutory costs — CasualBudget adds those.
+// currently stored.
 export type CasualAnalytics = {
   totals: {
     requisitions: number;
@@ -167,38 +167,6 @@ export type CasualAnalytics = {
   }[];
   pipeline: { stage: CasualStage; requisitions: number; amount: number }[];
   declines: { stage: CasualStage; requisitions: number }[];
-};
-
-// Casual budgets against spend for one financial year (April -> March), the
-// way the casual form's budget estimate counts it (GetCasualBudgetEstimate):
-// a section's amount plus casuals x the department's statutory cost, in the
-// month its engagement starts. Departments' budget units are summed.
-export type CasualBudget = {
-  financialYear: string;
-  // Years with budgets, plus the current one, newest first
-  financialYears: string[];
-  totals: {
-    budget: number;
-    // Spend recorded outside the app for the year
-    baseline: number;
-    approvedSpend: number;
-    // Sections still awaiting approval, if all were approved
-    pendingSpend: number;
-  };
-  // The year's 12 months (YYYY-MM), April first
-  monthly: {
-    month: string;
-    budget: number;
-    approvedSpend: number;
-    pendingSpend: number;
-  }[];
-  byDepartment: {
-    department: string;
-    budget: number;
-    // Approved spend plus the baseline
-    spent: number;
-    pendingSpend: number;
-  }[];
 };
 
 export type ItStage = "hod" | "it";

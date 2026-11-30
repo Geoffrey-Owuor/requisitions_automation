@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // The requisition flows' totals and summary figures (forms, confirmation
-// steps, approval pages, budget estimate): quiet neutral surfaces with the
+// steps, approval pages, spend overview): quiet neutral surfaces with the
 // figure doing the talking. `emphasis` marks the one figure a reader should
 // find first (usually the grand total) with a brand-red rule on its left;
 // use it once per group.

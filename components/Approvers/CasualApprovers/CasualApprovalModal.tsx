@@ -26,7 +26,7 @@ import PreviousApprovalsSection, {
 } from "@/components/Approvers/PreviousApprovalsSection";
 import CasualAmendmentHistory from "./CasualAmendmentHistory";
 import { CasualAmendmentValues } from "@/services/CasualEmailSender";
-import CasualBudgetEstimate from "@/components/Modules/Retail/CasualBudgetEstimate";
+import CasualSpendOverview from "@/components/Modules/Retail/CasualSpendOverview";
 import { SummaryStat, SummaryRow } from "@/components/SummaryStat";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -384,12 +384,10 @@ const CasualApprovalModal = ({
               </div>
             </div>
 
-            {/* ── Budget Impact ── */}
-            <CasualBudgetEstimate
+            {/* ── Spend Overview ── */}
+            <CasualSpendOverview
               department={department}
               sections={sections.map((section) => ({
-                sectionName: section.sectionName,
-                numberOfCasuals: section.numberOfCasuals,
                 totalAmount: section.totalAmount,
                 periodFrom: section.periodFrom,
               }))}

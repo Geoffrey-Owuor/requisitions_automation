@@ -137,18 +137,3 @@ export function defaultAnalyticsRange(today: string) {
     to: today,
   };
 }
-
-// Casual budgets run by financial year, April -> March, keyed by the
-// calendar year its April falls in ("2026-2027"), as in
-// lib/casualBudgetRules.ts
-export const isFinancialYear = (value: string) => {
-  const match = /^(\d{4})-(\d{4})$/.exec(value);
-  return !!match && Number(match[2]) === Number(match[1]) + 1;
-};
-
-// The financial year `today` (YYYY-MM-DD, Nairobi) falls in
-export function currentFinancialYear(today: string) {
-  const [year, month] = today.split("-").map(Number);
-  const startYear = month >= 4 ? year : year - 1;
-  return `${startYear}-${startYear + 1}`;
-}

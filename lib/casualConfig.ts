@@ -1,5 +1,3 @@
-import type { CasualBudgetUnit } from "@/lib/casualBudgetRules";
-
 // Casual requisition config (migrations 025_casual_config.sql and
 // 044_casual_sections_by_area.sql), loaded by
 // lib/loadCasualConfig.ts. Client-safe: the form and the server both apply
@@ -19,7 +17,6 @@ export interface CasualSection {
   name: string;
   // The area it belongs to, which prices it
   area: string;
-  budgetUnit: CasualBudgetUnit;
   isActive: boolean;
 }
 
@@ -54,21 +51,6 @@ export function findCasualSection(
   sectionName: string,
 ): CasualSection | undefined {
   return config.sections.find((section) => section.name === sectionName);
-}
-
-// The budget unit a section's spend counts against for a department: the
-// section's own unit when the department has a budget in that unit for the
-// financial year (`departmentUnits`), otherwise its department budget.
-// Inactive sections still map, since requisitions that used them stay in
-// the budget figures. casualBudgetUnitSql (lib/casualBudgetUnits.ts) is the
-// SQL twin.
-export function getBudgetUnitForSection(
-  config: CasualConfig,
-  sectionName: string,
-  departmentUnits: ReadonlySet<CasualBudgetUnit>,
-): CasualBudgetUnit {
-  const unit = findCasualSection(config, sectionName)?.budgetUnit ?? "default";
-  return departmentUnits.has(unit) ? unit : "default";
 }
 
 export function getActiveCasualCategories(config: CasualConfig): string[] {
