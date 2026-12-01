@@ -132,8 +132,8 @@ export interface AlterationCandidate {
 
 // Requests eligible for a self-service alteration:
 // - continuous -> always eligible to switch to one-off
-// - oneoff -> eligible to reduce installments only if more than one
-//   installment remains (nothing left to shorten otherwise)
+// - oneoff -> eligible to reduce installments if more than one installment
+//   remains (logged once HR has acted on it or it has been exported)
 // - any type -> eligible to delete outright while still pending review and
 //   never exported (once HR has acted on it, or it's gone out in an export,
 //   self-service deletion is blocked); this can apply alongside a
@@ -160,6 +160,9 @@ export async function getAlterationCandidates(
       });
     }
 
+    // Reducing stays open after approval or export (the staff member may
+    // want to clear the balance sooner); from then on it's logged to the
+    // alterations sheet so HR/Finance can reconcile it.
     if (row.request_type === "oneoff" && row.remaining_installments > 1) {
       const elapsed = Math.max(row.elapsed_installments, 0);
       const options: number[] = [];
@@ -189,7 +192,8 @@ export async function getAlterationCandidates(
     if (row.approval_status === "pending" && !row.exported) {
       candidates.push({
         requestId: row.request_id,
-        requestType: row.request_type === "continuous" ? "continuous" : "oneoff",
+        requestType:
+          row.request_type === "continuous" ? "continuous" : "oneoff",
         requestAmount: row.request_amount,
         noOfInstallments: row.no_of_installments,
         repaymentStartDate: row.repayment_start_date,

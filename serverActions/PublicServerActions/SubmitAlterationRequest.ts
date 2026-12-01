@@ -1,7 +1,10 @@
 "use server";
 import { query } from "@/lib/db";
 import { getAdvanceFormSession } from "@/lib/advanceVerificationSession";
-import { getAlterationCandidates, AlterationType } from "@/lib/salaryAdvanceRules";
+import {
+  getAlterationCandidates,
+  AlterationType,
+} from "@/lib/salaryAdvanceRules";
 import { MessageResponse } from "./SubmitAdvanceForm";
 
 export interface AlterationRequestInput {
@@ -26,9 +29,7 @@ export async function SubmitAlterationRequest(
 
     // Never trust client-supplied eligibility — recompute it against the
     // staff's own active requests before applying anything.
-    const candidates = await getAlterationCandidates(
-      verifiedStaff.staffNumber,
-    );
+    const candidates = await getAlterationCandidates(verifiedStaff.staffNumber);
     const candidate = candidates.find(
       (item) =>
         item.requestId === input.requestId &&
@@ -72,23 +73,33 @@ export async function SubmitAlterationRequest(
         };
       }
 
-      await query(
-        `UPDATE salary_advances SET no_of_installments = $1 WHERE request_id = $2`,
-        [newInstallments, candidate.requestId],
+      // One statement, so the change and its audit row land together. The
+      // audit row is written whenever HR has already acted on the request or
+      // it has gone out in an export (HR/Finance hold the old figures), judged
+      // from the row as updated, not the earlier eligibility read. Matching on
+      // the previous installments refuses a change made from a stale page.
+      const updated = await query(
+        `WITH upd AS (
+           UPDATE salary_advances SET no_of_installments = $1
+           WHERE request_id = $2 AND no_of_installments = $3
+             AND request_type = 'oneoff' AND approval_status <> 'declined'
+           RETURNING request_id, approval_status, exported
+         ), logged AS (
+           INSERT INTO salary_advance_alterations
+             (request_id, alteration_type, previous_installments, new_installments)
+           SELECT request_id, 'reduce_installments', $3, $1 FROM upd
+           WHERE approval_status <> 'pending' OR exported
+         )
+         SELECT request_id FROM upd`,
+        [newInstallments, candidate.requestId, candidate.noOfInstallments],
       );
 
-      if (candidate.exported) {
-        await query(
-          `INSERT INTO salary_advance_alterations
-            (request_id, alteration_type, previous_installments, new_installments)
-           VALUES ($1, $2, $3, $4)`,
-          [
-            candidate.requestId,
-            "reduce_installments",
-            candidate.noOfInstallments,
-            newInstallments,
-          ],
-        );
+      if (updated.length === 0) {
+        return {
+          type: "error",
+          message:
+            "This request can no longer be changed. Please refresh and try again.",
+        };
       }
     } else {
       // delete_request — only ever offered while pending review and
@@ -101,9 +112,22 @@ export async function SubmitAlterationRequest(
         };
       }
 
-      await query(`DELETE FROM salary_advances WHERE request_id = $1`, [
-        candidate.requestId,
-      ]);
+      // Re-check in the statement itself, so an HR review or export landing
+      // between the eligibility check and here can't lose its row.
+      const deleted = await query(
+        `DELETE FROM salary_advances
+         WHERE request_id = $1 AND approval_status = 'pending' AND exported = false
+         RETURNING request_id`,
+        [candidate.requestId],
+      );
+
+      if (deleted.length === 0) {
+        return {
+          type: "error",
+          message:
+            "This request is no longer eligible for deletion. Please refresh and try again.",
+        };
+      }
 
       return {
         type: "success",
