@@ -41,6 +41,7 @@ SELECT
   INITCAP(sa.approval_status)                   AS approval_status,
   sa.approver_comments,
   ${excelDateTime("sa.hr_reviewed_at")}         AS hr_reviewed_at,
+  sa.hr_reviewed_by_email,
   CASE WHEN sa.exported THEN 'Yes' ELSE 'No' END AS exported,
   ${excelDateTime("sa.ended_at")}               AS ended_at,
   CASE WHEN EXISTS (
@@ -80,6 +81,10 @@ SELECT
   a.new_installments,
   a.previous_amount,
   a.new_amount,
+  -- Only HR's decisions on an increase; cancelled rows also set decided_at
+  CASE WHEN a.status IN ('approved', 'declined')
+    THEN ${excelDateTime("a.decided_at")} END   AS decided_at,
+  a.decided_by_email,
   a.decision_comments,
   INITCAP(sa.approval_status)                   AS approval_status,
   CASE WHEN a.exported THEN 'Yes' ELSE 'No' END AS exported
@@ -106,6 +111,7 @@ const ADVANCE_COLUMNS: ReportColumn[] = [
   { key: "approval_status", header: "HR Status" },
   { key: "approver_comments", header: "HR Comments", kind: "longtext" },
   { key: "hr_reviewed_at", header: "HR Reviewed On", kind: "datetime" },
+  { key: "hr_reviewed_by_email", header: "HR Reviewed By" },
   { key: "exported", header: "Exported?" },
   { key: "ended_at", header: "Deduction Ended On", kind: "datetime" },
   { key: "altered", header: "Altered After HR Saw It?" },
@@ -134,6 +140,8 @@ const ALTERATION_COLUMNS: ReportColumn[] = [
   { key: "new_installments", header: "New Installments", kind: "integer" },
   { key: "previous_amount", header: "Previous Amount (KES)", kind: "money" },
   { key: "new_amount", header: "New Amount (KES)", kind: "money" },
+  { key: "decided_at", header: "HR Decided On", kind: "datetime" },
+  { key: "decided_by_email", header: "HR Decided By" },
   { key: "decision_comments", header: "HR Comments", kind: "longtext" },
   { key: "approval_status", header: "Request HR Status" },
   { key: "exported", header: "Exported?" },

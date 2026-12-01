@@ -367,6 +367,18 @@ export function SalaryAdvanceModal({
                     : data.approver_comments || "No comments provided"
                 }
               />
+              {!isPending && (
+                <div className="mt-4">
+                  <Field
+                    label="Reviewed By"
+                    value={
+                      <span title={data.hr_reviewed_by_email ?? undefined}>
+                        {data.hr_reviewed_by_email || "Not recorded"}
+                      </span>
+                    }
+                  />
+                </div>
+              )}
             </div>
           )}
         </div>

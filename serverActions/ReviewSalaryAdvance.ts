@@ -61,11 +61,17 @@ export async function ReviewSalaryAdvance(
     // appeared in a sent export" for the dashboard's badges/filters.
     const updateQuery = `
       UPDATE salary_advances
-      SET approval_status = $1, approver_comments = $2, hr_reviewed_at = NOW(), exported = TRUE
+      SET approval_status = $1, approver_comments = $2, hr_reviewed_at = NOW(),
+          hr_reviewed_by_email = $4, exported = TRUE
       WHERE request_id = $3
     `;
 
-    await client.query(updateQuery, [status, finalComments, request_id]);
+    await client.query(updateQuery, [
+      status,
+      finalComments,
+      request_id,
+      user.email,
+    ]);
     if (status === "declined") {
       await client.query(CANCEL_PENDING_INCREASE_SQL, [request_id]);
     }
