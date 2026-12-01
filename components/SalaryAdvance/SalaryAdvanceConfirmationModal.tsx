@@ -43,7 +43,19 @@ export default function SalaryAdvanceConfirmationModal({
           ? "1 (fixed for continuous requests)"
           : formData.installments,
     },
-    { label: "Start Date", value: formData.repaymentStartDate },
+    {
+      label: "Repayment Starts",
+      value: formData.repaymentStartDate
+        ? new Date(
+            `${formData.repaymentStartDate}T00:00:00Z`,
+          ).toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          })
+        : "",
+    },
   ];
 
   return (

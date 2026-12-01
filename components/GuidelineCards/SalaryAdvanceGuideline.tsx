@@ -40,8 +40,8 @@ export default function SalaryAdvanceGuideline() {
             title="Schedules & Deadlines"
             items={[
               "Submission Deadline: Requests must be submitted between the 1st and the 10th of the month. Submissions close after the 10th and reopen on the 1st of the following month.",
-              "Processing Schedule: Advances are processed once per month, specifically by the 15th.",
-              "Repayment Start: Repayment can start from the 15th of the month of submission up to the end of the following month.",
+              "Processing Schedule: Advances are processed once per month, specifically by the 15th. Repayment deductions are made on the 25th.",
+              "Repayment Start: Deductions are made on the 25th. A one-off request starts on either of the next two 25ths; a continuous request starts on the next one.",
             ]}
           />
           <InfoCard

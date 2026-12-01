@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { DatePicker } from "../DatePicker";
 import {
   ArrowRight,
   FileText,
@@ -260,11 +259,17 @@ export default function SalaryAdvanceClient() {
   // installments field is locked to "1" and hidden as soon as this is chosen;
   // switching back to one-off clears it so the user picks explicitly again.
   // Either way the phone fields hide, so they're cleared too.
+  // A continuous request has no start date to pick: it starts on the next
+  // 25th (the server decides that too), so it's set here only to show it.
   const handleRequestTypeChange = (value: string) => {
     setFormData((prev) => ({
       ...prev,
       requestType: value,
       installments: value === "continuous" ? "1" : "",
+      repaymentStartDate:
+        value === "continuous"
+          ? (submissionWindow?.repaymentStartOptions[0]?.value ?? "")
+          : "",
       phoneNumber: "",
     }));
     setPhoneNumberConfirm("");
@@ -1019,19 +1024,33 @@ export default function SalaryAdvanceClient() {
                       onChange={handleRequestTypeChange}
                     />
 
-                    <div className="flex flex-col gap-2">
-                      <label className="text-[13px] font-medium text-[#7c5a5a]">
-                        Repayment Start Date{" "}
-                        <span className="text-red-500">*</span>
-                      </label>
-                      <DatePicker
-                        tone="rose"
-                        value={formData.repaymentStartDate}
-                        onChange={(v) => updateField("repaymentStartDate", v)}
-                        minDate={submissionWindow?.repaymentMinDate}
-                        maxDate={submissionWindow?.repaymentMaxDate}
-                      />
-                    </div>
+                    {/* Repayment always starts on a 25th: a one-off picks one
+                      of the next two, a continuous request takes the next. */}
+                    {formData.requestType === "continuous" ? (
+                      <div className="flex flex-col gap-2">
+                        <label className="text-[13px] font-medium text-[#7c5a5a]">
+                          Repayment Starts
+                        </label>
+                        <div className="rounded-control flex h-10 items-center border border-[rgba(240,180,180,0.6)] bg-gray-100 px-3.5 text-[13px] text-slate-600">
+                          Deductions start on{" "}
+                          {submissionWindow?.repaymentStartOptions[0]?.label}.
+                        </div>
+                      </div>
+                    ) : (
+                      formData.requestType === "oneoff" && (
+                        <CustomDropdown
+                          label="Repayment Start Date"
+                          options={(
+                            submissionWindow?.repaymentStartOptions ?? []
+                          ).map((option) => ({
+                            label: option.label,
+                            value: option.value,
+                          }))}
+                          value={formData.repaymentStartDate}
+                          onChange={(v) => updateField("repaymentStartDate", v)}
+                        />
+                      )
+                    )}
 
                     {/* Installments: only shown once a request type is chosen;
                       continuous requests skip straight to a locked-at-one note. */}
@@ -1136,7 +1155,8 @@ export default function SalaryAdvanceClient() {
                     <li>
                       <strong>Processing Schedule:</strong> Salary advance
                       requests will be processed once per month, specifically by
-                      the 15th of each month.
+                      the 15th of each month. Repayment deductions are made on
+                      the 25th.
                     </li>
                     <li>
                       <strong>Submission Deadline:</strong> Requests must be
@@ -1145,9 +1165,9 @@ export default function SalaryAdvanceClient() {
                       the following month.
                     </li>
                     <li>
-                      <strong>Repayment Start:</strong> Repayment can start from
-                      the 15th of the month of submission up to the end of the
-                      following month.
+                      <strong>Repayment Start:</strong> Deductions are made on
+                      the 25th. A one-off request starts on either of the next
+                      two 25ths; a continuous request starts on the next one.
                     </li>
                     <li>
                       <strong>Legal Compliance:</strong> All salary advances
