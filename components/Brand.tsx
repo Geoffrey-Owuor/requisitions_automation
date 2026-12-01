@@ -10,7 +10,7 @@ const Brand = ({ showText = false }: { showText?: boolean }) => {
     >
       <HotpointMark className="h-6.5 w-6.5 shrink-0" />
       {showText && (
-        <div className="flex flex-col gap-px leading-none">
+        <div className="flex flex-col gap-px leading-none whitespace-nowrap">
           <span className="text-[14px] font-semibold text-[#1e1b1b]">
             Apps Hub
           </span>
