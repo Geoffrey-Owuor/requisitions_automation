@@ -34,6 +34,9 @@ const ALTERATION_LABELS: Record<
 > = {
   switch_to_oneoff: "Switched continuous to one-off",
   reduce_installments: "Reduced remaining installments",
+  decrease_amount: "Decreased continuous amount",
+  increase_amount: "Increased continuous amount (HR approved)",
+  end_request: "Ended continuous deduction",
 };
 
 const requests = (count: number) =>
@@ -320,7 +323,7 @@ export default function AdvanceAnalytics({
 
           <ChartCard
             title="Self-service alterations"
-            subtitle="Changes staff made after their request was exported"
+            subtitle="Changes staff made once HR had reviewed or exported their request"
             isEmpty={data.alterations.length === 0}
             emptyText="No alterations on requests in this range"
             table={{

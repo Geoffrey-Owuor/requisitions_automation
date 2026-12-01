@@ -5,6 +5,7 @@ import { getSession } from "@/lib/session";
 import { addSheet } from "@/lib/excelExport";
 import { getUserRoles } from "@/serverActions/GetUserRoles";
 import { HR_ADVANCE_ROLE } from "@/lib/salaryAdvanceAccess";
+import { EXPORTABLE_ALTERATION_STATUSES_SQL } from "@/lib/advanceAlterations";
 
 // Explicit column lists (rather than deriving from the first row, like the
 // cron export can) so both sheets always render with headers even when a
@@ -81,8 +82,8 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // altered = has an audit row in salary_advance_alterations — see
-  // GetSalaryAdvanceData.ts for why this reads as "altered since export".
+  // altered = has a row in salary_advance_alterations — see
+  // GetSalaryAdvanceData.ts for why this reads as "altered since HR saw it".
   const advanceQuery = isUnexportedScope
     ? `
       SELECT
@@ -92,9 +93,10 @@ export async function GET(request: NextRequest) {
       TO_CHAR(repayment_start_date, 'YYYY-MM-DD HH24:MI:SS') AS repayment_start_date,
       request_type, approval_status, approver_comments, exported,
       TO_CHAR(hr_reviewed_at, 'YYYY-MM-DD HH24:MI:SS') AS hr_reviewed_at,
+      TO_CHAR(ended_at AT TIME ZONE 'Africa/Nairobi', 'YYYY-MM-DD HH24:MI:SS') AS ended_at,
       EXISTS (SELECT 1 FROM salary_advance_alterations a WHERE a.request_id = sa.request_id) AS altered
       FROM salary_advances sa
-      WHERE exported = false OR request_type = 'continuous'
+      WHERE exported = false OR (request_type = 'continuous' AND ended_at IS NULL)
       ORDER BY request_created_at DESC
     `
     : `
@@ -105,6 +107,7 @@ export async function GET(request: NextRequest) {
       TO_CHAR(repayment_start_date, 'YYYY-MM-DD HH24:MI:SS') AS repayment_start_date,
       request_type, approval_status, approver_comments, exported,
       TO_CHAR(hr_reviewed_at, 'YYYY-MM-DD HH24:MI:SS') AS hr_reviewed_at,
+      TO_CHAR(ended_at AT TIME ZONE 'Africa/Nairobi', 'YYYY-MM-DD HH24:MI:SS') AS ended_at,
       EXISTS (SELECT 1 FROM salary_advance_alterations a WHERE a.request_id = sa.request_id) AS altered
       FROM salary_advances sa
       WHERE request_created_at::date BETWEEN $1 AND $2
@@ -120,19 +123,22 @@ export async function GET(request: NextRequest) {
       SELECT
       TO_CHAR(a.created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at,
       s.staff_number, s.staff_name, s.staff_email, s.staff_phone_number,
-      a.alteration_type, a.previous_request_type, a.new_request_type,
-      a.previous_installments, a.new_installments, a.exported
+      a.alteration_type, a.status, a.previous_request_type, a.new_request_type,
+      a.previous_installments, a.new_installments,
+      a.previous_amount, a.new_amount, a.decision_comments, a.exported
       FROM salary_advance_alterations a
       JOIN salary_advances s ON s.request_id = a.request_id
       WHERE a.exported = false
+        AND a.status IN ${EXPORTABLE_ALTERATION_STATUSES_SQL}
       ORDER BY a.created_at DESC
     `
     : `
       SELECT
       TO_CHAR(a.created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at,
       s.staff_number, s.staff_name, s.staff_email, s.staff_phone_number,
-      a.alteration_type, a.previous_request_type, a.new_request_type,
-      a.previous_installments, a.new_installments, a.exported
+      a.alteration_type, a.status, a.previous_request_type, a.new_request_type,
+      a.previous_installments, a.new_installments,
+      a.previous_amount, a.new_amount, a.decision_comments, a.exported
       FROM salary_advance_alterations a
       JOIN salary_advances s ON s.request_id = a.request_id
       WHERE a.created_at::date BETWEEN $1 AND $2

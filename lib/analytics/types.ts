@@ -252,7 +252,12 @@ export type AdvanceAnalytics = {
   byAmountBand: { band: string; requests: number; amount: number }[];
   // Self-service alterations recorded on requests in the range
   alterations: {
-    kind: "switch_to_oneoff" | "reduce_installments";
+    kind:
+      | "switch_to_oneoff"
+      | "reduce_installments"
+      | "decrease_amount"
+      | "increase_amount"
+      | "end_request";
     requests: number;
   }[];
 };

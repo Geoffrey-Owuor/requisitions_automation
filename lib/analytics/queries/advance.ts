@@ -142,9 +142,12 @@ const ALTERATIONS_SQL = `${WITH}
   SELECT a.alteration_type AS kind, COUNT(DISTINCT a.request_id)::int AS requests
   FROM salary_advance_alterations a
   JOIN req ON req.request_id = a.request_id
-  WHERE a.alteration_type IN ('switch_to_oneoff', 'reduce_installments')
+  WHERE a.alteration_type IN ('switch_to_oneoff', 'reduce_installments',
+      'decrease_amount', 'increase_amount', 'end_request')
+    -- an increase counts once HR has approved it
+    AND a.status IN ('applied', 'approved')
   GROUP BY a.alteration_type
-  ORDER BY a.alteration_type DESC`;
+  ORDER BY requests DESC, a.alteration_type`;
 
 // The departments stored on salary advance requests, for the filter
 export async function loadAdvanceDepartmentNames(): Promise<string[]> {

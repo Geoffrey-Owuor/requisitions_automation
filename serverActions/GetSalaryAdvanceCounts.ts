@@ -11,6 +11,7 @@ export interface SalaryAdvanceCounts {
   continuous: number;
   pendingExport: number;
   altered: number;
+  increasePending: number;
 }
 
 const EMPTY_COUNTS: SalaryAdvanceCounts = {
@@ -22,6 +23,7 @@ const EMPTY_COUNTS: SalaryAdvanceCounts = {
   continuous: 0,
   pendingExport: 0,
   altered: 0,
+  increasePending: 0,
 };
 
 export async function GetSalaryAdvanceCounts(): Promise<SalaryAdvanceCounts> {
@@ -38,8 +40,15 @@ export async function GetSalaryAdvanceCounts(): Promise<SalaryAdvanceCounts> {
         COUNT(*) FILTER (WHERE LOWER(request_type) = 'continuous') as continuous,
         COUNT(*) FILTER (
           WHERE (exported = false AND hr_reviewed_at IS NULL)
-             OR (LOWER(request_type) = 'continuous' AND LOWER(approval_status) != 'declined')
+             OR (LOWER(request_type) = 'continuous' AND LOWER(approval_status) != 'declined'
+                 AND ended_at IS NULL)
         ) as pending_export,
+        COUNT(*) FILTER (
+          WHERE EXISTS (
+            SELECT 1 FROM salary_advance_alterations p
+            WHERE p.request_id = salary_advances.request_id AND p.status = 'pending'
+          )
+        ) as increase_pending,
         COUNT(*) FILTER (
           WHERE EXISTS (
             SELECT 1 FROM salary_advance_alterations a
@@ -63,6 +72,7 @@ export async function GetSalaryAdvanceCounts(): Promise<SalaryAdvanceCounts> {
       continuous: Number(row.continuous) || 0,
       pendingExport: Number(row.pending_export) || 0,
       altered: Number(row.altered) || 0,
+      increasePending: Number(row.increase_pending) || 0,
     };
   } catch (error) {
     console.error("Error while fetching salary advance counts:", error);

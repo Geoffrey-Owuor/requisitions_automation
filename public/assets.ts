@@ -116,15 +116,6 @@ export const EMPLOYEE_STAGE_LABELS: Record<string, string> = {
   director: "CEO",
 } satisfies Record<EmployeeStage, string>;
 
-// Human-readable labels for salary advance self-service alteration types
-// (lib/salaryAdvanceRules.ts's AlterationType) — shared between the
-// staff-facing and HR-facing alteration history views.
-export const ALTERATION_TYPE_LABELS: Record<string, string> = {
-  switch_to_oneoff: "Switched to one-off",
-  reduce_installments: "Installments reduced",
-  delete_request: "Deleted",
-};
-
 // A salary advance phone number is only collected (and then required) when
 // the request is repaid over more than one installment, so HR/Finance can
 // follow up on multi-month repayments. Shared by the form and
@@ -189,7 +180,6 @@ export function formatJobGrade(
   if (!grade) return NO_JOB_GRADE_LABEL;
   return rank ? `${grade} (Grade ${rank})` : grade;
 }
-
 
 // Employee Requisition position attachments: exactly one file per type is
 // required. Slugs sort alphabetically into the desired display order

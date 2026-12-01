@@ -4,6 +4,7 @@ import { query } from "@/lib/db";
 import { sendEmail } from "@/services/EmailService";
 import { addSheet, stripKeys } from "@/lib/excelExport";
 import { config, secretMatches } from "@/lib/config";
+import { EXPORTABLE_ALTERATION_STATUSES_SQL } from "@/lib/advanceAlterations";
 
 export async function GET(request: NextRequest) {
   // Get current date
@@ -35,23 +36,29 @@ export async function GET(request: NextRequest) {
     request_type, approval_status, approver_comments
     FROM salary_advances
     WHERE (exported = false AND hr_reviewed_at IS NULL)
-       OR (request_type = 'continuous' AND approval_status != 'declined')
+       OR (request_type = 'continuous' AND approval_status != 'declined'
+           AND ended_at IS NULL)
     ORDER BY request_created_at ASC
     `;
 
-  // Self-service alteration requests (continuous->oneoff switches, installment
-  // reductions) not yet exported — these don't trigger email, so the monthly
-  // report is the only place HR sees them.
+  // Self-service alterations not yet exported (installment reductions,
+  // amount decreases, ended deductions, and amount increases once HR has
+  // decided them) — only increases trigger an email, so the monthly report
+  // is where HR/Finance reconcile the rest. Increases still awaiting HR, or
+  // withdrawn before HR decided, stay out.
   const alterationsQuery = `
     SELECT
     a.alteration_id,
     TO_CHAR(a.created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at,
     s.staff_number, s.staff_name, s.staff_email, s.staff_phone_number,
-    a.alteration_type, a.previous_request_type, a.new_request_type,
-    a.previous_installments, a.new_installments
+    a.alteration_type, a.status,
+    a.previous_request_type, a.new_request_type,
+    a.previous_installments, a.new_installments,
+    a.previous_amount, a.new_amount, a.decision_comments
     FROM salary_advance_alterations a
     JOIN salary_advances s ON s.request_id = a.request_id
     WHERE a.exported = false
+      AND a.status IN ${EXPORTABLE_ALTERATION_STATUSES_SQL}
     ORDER BY a.created_at ASC
     `;
 

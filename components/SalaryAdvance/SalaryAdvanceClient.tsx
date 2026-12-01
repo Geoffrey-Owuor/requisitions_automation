@@ -94,12 +94,16 @@ const VERIFICATION_STEPS = [
   },
 ];
 
-const MODE_OPTIONS: { value: "submit" | "alter" | "history"; label: string }[] =
-  [
-    { value: "submit", label: "Submit New Request" },
-    { value: "alter", label: "Modify Existing Request" },
-    { value: "history", label: "My Request History" },
-  ];
+// shortLabel is shown on phones, where the full labels would wrap
+const MODE_OPTIONS: {
+  value: "submit" | "alter" | "history";
+  label: string;
+  shortLabel: string;
+}[] = [
+  { value: "submit", label: "Submit New Request", shortLabel: "New" },
+  { value: "alter", label: "Modify Existing Request", shortLabel: "Modify" },
+  { value: "history", label: "My Request History", shortLabel: "History" },
+];
 
 function applyStaffSession(
   staff: {
@@ -892,7 +896,7 @@ export default function SalaryAdvanceClient() {
           <div
             role="tablist"
             aria-label="Salary advance action"
-            className="rounded-surface mb-6 inline-flex border border-slate-200 bg-slate-100 p-1"
+            className="rounded-surface mb-6 flex border border-slate-200 bg-slate-100 p-1 sm:inline-flex"
           >
             {MODE_OPTIONS.map((option) => (
               <button
@@ -901,13 +905,14 @@ export default function SalaryAdvanceClient() {
                 role="tab"
                 aria-selected={mode === option.value}
                 onClick={() => setMode(option.value)}
-                className={`rounded-control cursor-pointer px-4 py-2 text-[13px] font-semibold transition-all ${
+                className={`rounded-control flex-1 cursor-pointer px-3 py-2 text-[13px] font-semibold whitespace-nowrap transition-all sm:flex-none sm:px-4 ${
                   mode === option.value
                     ? "bg-white text-slate-900 shadow-sm"
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
-                {option.label}
+                <span className="sm:hidden">{option.shortLabel}</span>
+                <span className="hidden sm:inline">{option.label}</span>
               </button>
             ))}
           </div>
@@ -1183,14 +1188,16 @@ export default function SalaryAdvanceClient() {
                     <li>
                       <strong>Limitation:</strong> A new request cannot be
                       submitted until the repayment installments of any active
-                      advance are fully complete.
+                      advance are fully complete, or an active continuous
+                      deduction has been ended.
                     </li>
                     <li>
-                      <strong>Alterations:</strong> An active continuous request
-                      can be switched to one-off, or an active one-off
-                      request&apos;s remaining installments reduced, via
-                      &quot;Modify Existing Request&quot; above - no new
-                      submission needed.
+                      <strong>Alterations:</strong> From &quot;Modify Existing
+                      Request&quot; above, a request&apos;s amount can be
+                      changed while it&apos;s pending review, an active one-off
+                      request&apos;s remaining installments reduced, and an
+                      active continuous deduction lowered, raised (with HR
+                      approval) or ended - no new submission needed.
                     </li>
                     {phoneRequired && (
                       <li>

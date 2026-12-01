@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Repeat, CalendarClock, Info, Loader2, Trash2 } from "lucide-react";
+import {
+  CalendarClock,
+  Info,
+  Loader2,
+  Trash2,
+  Repeat,
+  CircleStop,
+  Hourglass,
+  Coins,
+} from "lucide-react";
 import { AdvanceRequestsSkeleton } from "../Skeletons/AdvanceRequestsSkeleton";
 import type {
   AlterationCandidate,
@@ -10,6 +19,7 @@ import type {
 import { GetAlterationEligibility } from "@/serverActions/PublicServerActions/GetAlterationEligibility";
 import { SubmitAlterationRequest } from "@/serverActions/PublicServerActions/SubmitAlterationRequest";
 import CustomDropdown from "./CustomDropDown";
+import { repaymentStartLabel } from "@/lib/advanceAlterations";
 import { useAlertStore } from "@/store/useAlertStore";
 
 function formatDate(value: string) {
@@ -20,10 +30,73 @@ function formatDate(value: string) {
   });
 }
 
+const kes = (amount: number) => `KES ${amount.toLocaleString()}`;
+
+const PRIMARY_BUTTON =
+  "rounded-control flex shrink-0 cursor-pointer items-center justify-center gap-2 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none";
+
+const INPUT =
+  "rounded-control h-10 w-full border border-[rgba(240,180,180,0.6)] bg-white/80 px-3.5 text-sm transition-all duration-200 outline-none focus:border-rose-600 focus:shadow-[0_0_0_3px_rgba(225,29,72,0.1)]";
+
+// A destructive action asked twice: the first click arms it, the second does
+// it, and leaving the button disarms it.
+function ConfirmRow({
+  text,
+  confirmText,
+  label,
+  confirmLabel,
+  icon: Icon,
+  busy,
+  disabled,
+  onConfirm,
+}: {
+  text: string;
+  confirmText: string;
+  label: string;
+  confirmLabel: string;
+  icon: React.ElementType;
+  busy: boolean;
+  disabled: boolean;
+  onConfirm: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="rounded-control flex flex-wrap items-center justify-between gap-3 bg-rose-50/60 px-4 py-3">
+      <p className="min-w-0 flex-1 basis-56 text-[13px] text-rose-700">
+        {confirming ? confirmText : text}
+      </p>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          if (!confirming) {
+            setConfirming(true);
+            return;
+          }
+          setConfirming(false);
+          onConfirm();
+        }}
+        onBlur={() => setConfirming(false)}
+        className={`rounded-control flex shrink-0 cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+          confirming
+            ? "bg-rose-600 hover:bg-rose-700"
+            : "bg-rose-500/90 hover:bg-rose-600"
+        }`}
+      >
+        {busy ? (
+          <Loader2 size={15} className="animate-spin" />
+        ) : (
+          <Icon size={15} />
+        )}
+        {confirming ? confirmLabel : label}
+      </button>
+    </div>
+  );
+}
+
 // A single request can have more than one eligible action at once (e.g. a
-// pending, unexported continuous request is eligible both to switch to
-// one-off and to be deleted outright) — grouped into one card, one action
-// row per candidate, instead of a separate card per candidate.
+// pending, unexported request can have its amount changed or be deleted) —
+// grouped into one card, one action row per candidate.
 function CandidateGroup({
   candidates,
   onSuccess,
@@ -32,84 +105,146 @@ function CandidateGroup({
   onSuccess: () => void;
 }) {
   const [selectedInstallments, setSelectedInstallments] = useState("");
+  const [newAmount, setNewAmount] = useState("");
   const [submittingType, setSubmittingType] = useState<AlterationType | null>(
     null,
   );
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const triggerAlert = useAlertStore((state) => state.triggerAlert);
 
   const primary = candidates[0];
-  const switchCandidate = candidates.find(
-    (item) => item.alterationType === "switch_to_oneoff",
-  );
-  const reduceCandidate = candidates.find(
-    (item) => item.alterationType === "reduce_installments",
-  );
-  const deleteCandidate = candidates.find(
-    (item) => item.alterationType === "delete_request",
-  );
+  const find = (type: AlterationType) =>
+    candidates.find((item) => item.alterationType === type);
+  const amountCandidate = find("change_amount");
+  const reduceCandidate = find("reduce_installments");
+  const endCandidate = find("end_request");
+  const cancelCandidate = find("cancel_increase");
+  const deleteCandidate = find("delete_request");
+  const pendingIncrease = primary.pendingIncrease;
+  const isContinuous = primary.requestType === "continuous";
 
   const submitAlteration = async (
     candidate: AlterationCandidate,
-    newInstallments?: number,
+    extra: { newInstallments?: number; newAmount?: number } = {},
   ) => {
     setSubmittingType(candidate.alterationType);
     try {
       const response = await SubmitAlterationRequest({
         requestId: candidate.requestId,
         alterationType: candidate.alterationType,
-        newInstallments,
+        ...extra,
       });
 
       triggerAlert(response.type, response.message);
 
       if (response.type === "success") {
+        setNewAmount("");
+        setSelectedInstallments("");
         onSuccess();
       }
     } finally {
       setSubmittingType(null);
-      setConfirmingDelete(false);
     }
   };
+
+  const busy = submittingType !== null;
+  const parsedAmount = Number(newAmount);
+  const amountValid =
+    Number.isSafeInteger(parsedAmount) &&
+    parsedAmount >= 1 &&
+    parsedAmount !== primary.requestAmount;
+
+  const amountHint =
+    amountCandidate?.amountMode === "in_place"
+      ? "You can change the amount until HR reviews your request."
+      : `A lower amount applies straight away. A higher amount goes to HR for approval, and ${kes(primary.requestAmount)} stays in effect until then.`;
 
   return (
     <div className="rounded-surface border border-slate-200 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-slate-900">
-            {primary.requestType === "continuous" ? "Continuous" : "One-off"}{" "}
-            advance &middot; KES{" "}
-            {Number(primary.requestAmount).toLocaleString()}
+            {isContinuous ? "Continuous" : "One-off"} advance &middot;{" "}
+            {kes(primary.requestAmount)}
+            {isContinuous && " a month"}
           </p>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
             <CalendarClock size={13} />
-            Repayment started {formatDate(primary.repaymentStartDate)}
-            {primary.requestType === "oneoff" &&
+            {repaymentStartLabel(primary.repaymentStartDate)}
+            {!isContinuous &&
               ` · ${primary.noOfInstallments} installment${primary.noOfInstallments > 1 ? "s" : ""} total`}
           </p>
         </div>
       </div>
 
       <div className="mt-4 flex flex-col gap-4 border-t border-slate-100 pt-4">
-        {switchCandidate && (
-          <div className="flex flex-wrap items-end gap-3">
-            <p className="flex-1 text-[13px] text-slate-600">
-              Convert this to a one-off request so the deduction ends after its
-              current installment, instead of continuing indefinitely.
+        {pendingIncrease && cancelCandidate && (
+          <div className="rounded-control flex flex-wrap items-center justify-between gap-3 bg-amber-50 px-4 py-3">
+            <p className="flex min-w-0 flex-1 basis-64 items-start gap-2 text-[13px] text-amber-800">
+              <Hourglass size={15} className="mt-0.5 shrink-0" />
+              <span>
+                Your request to increase the deduction to{" "}
+                <strong>{kes(pendingIncrease.newAmount)}</strong> is awaiting HR
+                review (asked {formatDate(pendingIncrease.requestedAt)}).{" "}
+                {kes(primary.requestAmount)} stays in effect until then.
+              </span>
             </p>
             <button
               type="button"
-              disabled={submittingType !== null}
-              onClick={() => submitAlteration(switchCandidate)}
-              className="rounded-control flex cursor-pointer items-center justify-center gap-2 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+              disabled={busy}
+              onClick={() => submitAlteration(cancelCandidate)}
+              className="rounded-control flex shrink-0 cursor-pointer items-center justify-center gap-2 border border-amber-200 bg-white px-4 py-2.5 text-sm font-semibold text-amber-800 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {submittingType === "switch_to_oneoff" ? (
+              {submittingType === "cancel_increase" && (
                 <Loader2 size={15} className="animate-spin" />
-              ) : (
-                <Repeat size={15} />
               )}
-              Switch to one-off
+              Cancel increase
             </button>
+          </div>
+        )}
+
+        {amountCandidate && (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="flex w-full max-w-55 flex-col gap-2">
+                <label
+                  htmlFor={`amount-${primary.requestId}`}
+                  className="text-[13px] font-medium text-[#7c5a5a]"
+                >
+                  {isContinuous ? "New monthly amount" : "New amount"} (KES)
+                </label>
+                <input
+                  id={`amount-${primary.requestId}`}
+                  type="number"
+                  min={1}
+                  inputMode="numeric"
+                  className={INPUT}
+                  value={newAmount}
+                  onChange={(e) => setNewAmount(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                disabled={busy || !amountValid}
+                onClick={() =>
+                  submitAlteration(amountCandidate, {
+                    newAmount: parsedAmount,
+                  })
+                }
+                className={PRIMARY_BUTTON}
+              >
+                {submittingType === "change_amount" ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <Coins size={15} />
+                )}
+                {amountCandidate.amountMode === "continuous_logged" &&
+                amountValid &&
+                parsedAmount > primary.requestAmount
+                  ? "Ask HR for increase"
+                  : "Update amount"}
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">{amountHint}</p>
           </div>
         )}
 
@@ -129,11 +264,13 @@ function CandidateGroup({
 
             <button
               type="button"
-              disabled={submittingType !== null || !selectedInstallments}
+              disabled={busy || !selectedInstallments}
               onClick={() =>
-                submitAlteration(reduceCandidate, Number(selectedInstallments))
+                submitAlteration(reduceCandidate, {
+                  newInstallments: Number(selectedInstallments),
+                })
               }
-              className="rounded-control flex cursor-pointer items-center justify-center gap-2 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+              className={PRIMARY_BUTTON}
             >
               {submittingType === "reduce_installments" ? (
                 <Loader2 size={15} className="animate-spin" />
@@ -145,38 +282,34 @@ function CandidateGroup({
           </div>
         )}
 
+        {endCandidate && (
+          <ConfirmRow
+            text={
+              pendingIncrease
+                ? "Stop this continuous deduction. Your pending increase will be cancelled too."
+                : "Stop this continuous deduction. HR & Finance will see it in their next report."
+            }
+            confirmText="This can't be undone. End this deduction for good?"
+            label="End deduction"
+            confirmLabel="Confirm end?"
+            icon={CircleStop}
+            busy={submittingType === "end_request"}
+            disabled={busy}
+            onConfirm={() => submitAlteration(endCandidate)}
+          />
+        )}
+
         {deleteCandidate && (
-          <div className="rounded-control flex flex-wrap items-center justify-between gap-3 bg-rose-50/60 px-4 py-3">
-            <p className="flex-1 text-[13px] text-rose-700">
-              {confirmingDelete
-                ? "This can't be undone. Delete this request for good?"
-                : "Submitted this by mistake? You can delete it while it's still pending review."}
-            </p>
-            <button
-              type="button"
-              disabled={submittingType !== null}
-              onClick={() => {
-                if (!confirmingDelete) {
-                  setConfirmingDelete(true);
-                  return;
-                }
-                submitAlteration(deleteCandidate);
-              }}
-              onBlur={() => setConfirmingDelete(false)}
-              className={`rounded-control flex shrink-0 cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
-                confirmingDelete
-                  ? "bg-rose-600 hover:bg-rose-700"
-                  : "bg-rose-500/90 hover:bg-rose-600"
-              }`}
-            >
-              {submittingType === "delete_request" ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : (
-                <Trash2 size={15} />
-              )}
-              {confirmingDelete ? "Confirm delete?" : "Delete request"}
-            </button>
-          </div>
+          <ConfirmRow
+            text="Submitted this by mistake? You can delete it while it's still pending review."
+            confirmText="This can't be undone. Delete this request for good?"
+            label="Delete request"
+            confirmLabel="Confirm delete?"
+            icon={Trash2}
+            busy={submittingType === "delete_request"}
+            disabled={busy}
+            onConfirm={() => submitAlteration(deleteCandidate)}
+          />
         )}
       </div>
     </div>
@@ -254,11 +387,10 @@ export default function SalaryAdvanceAlterationSection() {
           No requests are currently eligible for alteration
         </h3>
         <p className="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-slate-500">
-          You can request an alteration only if you have an active continuous
-          advance (to switch it to one-off), an active one-off advance with more
-          than one installment remaining (to shorten it), or a request
-          that&apos;s still pending review and hasn&apos;t yet been exported (to
-          delete it). None of these apply to your current requests right now.
+          You can change a request&apos;s amount or delete it while it&apos;s
+          still pending review, change or end an active continuous deduction, or
+          shorten an active one-off advance with more than one installment
+          remaining. None of these apply to your current requests right now.
         </p>
       </div>
     );
@@ -278,8 +410,9 @@ export default function SalaryAdvanceAlterationSection() {
     <div className="flex flex-col gap-4">
       <p className="flex items-start gap-2 text-[13px] leading-relaxed text-slate-600">
         <Info size={15} className="mt-0.5 shrink-0" />
-        HR & Finance will be notified in their report and they will make the
-        necessary changes to your request.
+        Changes to a request HR has already reviewed or processed reach HR &
+        Finance in their next monthly report. An increase to a continuous
+        deduction needs HR&apos;s approval first.
       </p>
       {Array.from(groups.entries()).map(([requestId, group]) => (
         <CandidateGroup

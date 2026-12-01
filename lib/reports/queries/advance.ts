@@ -13,9 +13,10 @@ import type { ReportQueryParams } from "./types";
 // Salary Advances: one row per request submitted in the range, plus an
 // Alterations sheet of the self-service alterations made in the range (by
 // the alteration's own date, like the HR export) whose request matches the
-// status filter. Alteration rows only exist for requests that had already
-// been exported; earlier changes edit the request in place, and deleted
-// requests leave no trace (see CLAUDE.md, "Salary advance active-request lock").
+// status filter. Alteration rows only exist once HR had acted on the request
+// or it had been exported; earlier changes edit the request in place, and
+// deleted requests leave no trace (see CLAUDE.md, "Salary advance
+// active-request lock").
 
 const requestTypeLabel = (column: string) => `CASE ${column}
   WHEN 'oneoff' THEN 'One-off'
@@ -41,6 +42,7 @@ SELECT
   sa.approver_comments,
   ${excelDateTime("sa.hr_reviewed_at")}         AS hr_reviewed_at,
   CASE WHEN sa.exported THEN 'Yes' ELSE 'No' END AS exported,
+  ${excelDateTime("sa.ended_at")}               AS ended_at,
   CASE WHEN EXISTS (
     SELECT 1 FROM salary_advance_alterations a WHERE a.request_id = sa.request_id
   ) THEN 'Yes' ELSE 'No' END                    AS altered
@@ -61,12 +63,24 @@ SELECT
   CASE a.alteration_type
     WHEN 'switch_to_oneoff' THEN 'Switched to one-off'
     WHEN 'reduce_installments' THEN 'Reduced installments'
+    WHEN 'decrease_amount' THEN 'Amount decreased'
+    WHEN 'increase_amount' THEN 'Amount increase'
+    WHEN 'end_request' THEN 'Deduction ended'
     ELSE INITCAP(REPLACE(a.alteration_type, '_', ' '))
   END                                           AS alteration_type,
+  CASE a.status
+    WHEN 'pending' THEN 'Awaiting HR'
+    WHEN 'approved' THEN 'Approved by HR'
+    WHEN 'declined' THEN 'Declined by HR'
+    ELSE INITCAP(a.status)
+  END                                           AS alteration_status,
   ${requestTypeLabel("a.previous_request_type")} AS previous_request_type,
   ${requestTypeLabel("a.new_request_type")}     AS new_request_type,
   a.previous_installments,
   a.new_installments,
+  a.previous_amount,
+  a.new_amount,
+  a.decision_comments,
   INITCAP(sa.approval_status)                   AS approval_status,
   CASE WHEN a.exported THEN 'Yes' ELSE 'No' END AS exported
 FROM salary_advance_alterations a
@@ -93,21 +107,34 @@ const ADVANCE_COLUMNS: ReportColumn[] = [
   { key: "approver_comments", header: "HR Comments", kind: "longtext" },
   { key: "hr_reviewed_at", header: "HR Reviewed On", kind: "datetime" },
   { key: "exported", header: "Exported?" },
-  { key: "altered", header: "Altered After Export?" },
+  { key: "ended_at", header: "Deduction Ended On", kind: "datetime" },
+  { key: "altered", header: "Altered After HR Saw It?" },
 ];
 
 const ALTERATION_COLUMNS: ReportColumn[] = [
   { key: "altered_on", header: "Altered On", kind: "datetime" },
   { key: "reference", header: "Request Reference" },
-  { key: "request_submitted_on", header: "Request Submitted On", kind: "datetime" },
+  {
+    key: "request_submitted_on",
+    header: "Request Submitted On",
+    kind: "datetime",
+  },
   { key: "staff_number", header: "Staff Number" },
   { key: "staff_name", header: "Staff Name" },
   { key: "staff_email", header: "Staff Email" },
   { key: "alteration_type", header: "Alteration" },
+  { key: "alteration_status", header: "Alteration Status" },
   { key: "previous_request_type", header: "Previous Request Type" },
   { key: "new_request_type", header: "New Request Type" },
-  { key: "previous_installments", header: "Previous Installments", kind: "integer" },
+  {
+    key: "previous_installments",
+    header: "Previous Installments",
+    kind: "integer",
+  },
   { key: "new_installments", header: "New Installments", kind: "integer" },
+  { key: "previous_amount", header: "Previous Amount (KES)", kind: "money" },
+  { key: "new_amount", header: "New Amount (KES)", kind: "money" },
+  { key: "decision_comments", header: "HR Comments", kind: "longtext" },
   { key: "approval_status", header: "Request HR Status" },
   { key: "exported", header: "Exported?" },
 ];

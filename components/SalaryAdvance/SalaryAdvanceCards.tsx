@@ -26,6 +26,7 @@ const DefaultCardCounts: SalaryAdvanceCounts = {
   continuous: 0,
   pendingExport: 0,
   altered: 0,
+  increasePending: 0,
 };
 
 const maxCount = (count: number) => {
