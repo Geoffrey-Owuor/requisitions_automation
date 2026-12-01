@@ -13,17 +13,24 @@ export interface ActiveAdvanceRow {
   approval_status: string;
 }
 
-// Months elapsed and remaining, computed in SQL (AGE against
-// repayment_start_date) so the same definition is used everywhere a
-// request's installment period needs to be evaluated — including the
-// self-service history view (serverActions/PublicServerActions/GetMyAdvanceRequests.ts),
-// which is not restricted to active (non-declined) requests like the query
-// below and so can't reuse ACTIVE_ADVANCES_QUERY wholesale.
+// Installments deducted so far and still to come, computed in SQL so the
+// same definition is used everywhere a request's installment period needs to
+// be evaluated — including the self-service history view
+// (serverActions/PublicServerActions/GetMyAdvanceRequests.ts), which is not
+// restricted to active (non-declined) requests like the query below and so
+// can't reuse ACTIVE_ADVANCES_QUERY wholesale. A deduction counts from the
+// day it falls due (the start date, then the same day each month), in
+// Nairobi time: one has been made on the start date itself, two a month
+// later, and none before it.
+const NAIROBI_TODAY = `(CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Nairobi')::date`;
+const DEDUCTIONS_MADE = `
+    (CASE WHEN ${NAIROBI_TODAY} < repayment_start_date THEN 0
+      ELSE EXTRACT(YEAR FROM AGE(${NAIROBI_TODAY}, repayment_start_date)) * 12
+        + EXTRACT(MONTH FROM AGE(${NAIROBI_TODAY}, repayment_start_date)) + 1
+    END)`;
 export const INSTALLMENT_PROGRESS_SQL = `
-    (EXTRACT(YEAR FROM AGE(CURRENT_DATE, repayment_start_date)) * 12
-      + EXTRACT(MONTH FROM AGE(CURRENT_DATE, repayment_start_date)))::int AS elapsed_installments,
-    (no_of_installments - (EXTRACT(YEAR FROM AGE(CURRENT_DATE, repayment_start_date)) * 12
-      + EXTRACT(MONTH FROM AGE(CURRENT_DATE, repayment_start_date))))::int AS remaining_installments`;
+    ${DEDUCTIONS_MADE}::int AS elapsed_installments,
+    (no_of_installments - ${DEDUCTIONS_MADE})::int AS remaining_installments`;
 
 // LEFT JOIN LATERAL block aggregating a request's self-service alterations
 // into a JSON array, keyed to the outer query's salary_advances alias so it
@@ -164,7 +171,8 @@ export async function getAlterationCandidates(
     // want to clear the balance sooner); from then on it's logged to the
     // alterations sheet so HR/Finance can reconcile it.
     if (row.request_type === "oneoff" && row.remaining_installments > 1) {
-      const elapsed = Math.max(row.elapsed_installments, 0);
+      // The new total must leave at least one deduction still to come.
+      const elapsed = row.elapsed_installments;
       const options: number[] = [];
       for (
         let candidate = elapsed + 1;
@@ -208,8 +216,8 @@ export async function getAlterationCandidates(
   return candidates;
 }
 
-// Human-readable completion date for a request's installment period, used
-// in the blocking error message shown to staff.
+// The date of a request's last deduction, used in the blocking error message
+// shown to staff: a new request is allowed from that day.
 export function getInstallmentCompletionDate(
   repaymentStartDate: string,
   noOfInstallments: number,
@@ -217,7 +225,7 @@ export function getInstallmentCompletionDate(
   const start = new Date(repaymentStartDate);
   return new Date(
     start.getFullYear(),
-    start.getMonth() + noOfInstallments,
+    start.getMonth() + noOfInstallments - 1,
     start.getDate(),
   );
 }

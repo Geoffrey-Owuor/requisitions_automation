@@ -106,7 +106,7 @@ export async function SubmitAdvanceForm(
       );
       return {
         type: "error",
-        message: `You have an active salary advance request whose repayment installments are not yet complete. You can submit a new request once installments are complete on ${completionDate.toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" })}.`,
+        message: `You have an active salary advance request whose repayment installments are not yet complete. Its last installment is deducted on ${completionDate.toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" })}, and you can submit a new request from then.`,
       };
     }
 
