@@ -249,7 +249,7 @@ export default function EmailCodeSignIn({
         {pending === "verify" && <Loader2 className="h-4 w-4 animate-spin" />}
         Sign in
       </button>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <button
           type="button"
           onClick={() => {
@@ -268,7 +268,7 @@ export default function EmailCodeSignIn({
           disabled={pending !== null || resendIn > 0}
           className={linkButtonClass}
         >
-          {resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend code"}
+          {resendIn > 0 ? `Resend in ${resendIn}s` : "Resend code"}
         </button>
       </div>
     </form>

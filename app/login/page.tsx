@@ -65,8 +65,7 @@ export default async function LoginPage({ searchParams }: Props) {
           <main className="flex flex-1 items-center justify-center py-6">
             <div className="animate-rise relative w-full max-w-sm">
               {/* Neomorphic Enterprise Card */}
-              <div className="rounded-surface relative overflow-hidden border border-white/80 bg-white/90 p-8 shadow-[0_2px_4px_rgba(140,40,60,0.03),0_28px_56px_-24px_rgba(140,40,60,0.35),inset_0_1px_0_rgba(255,255,255,1)] sm:p-9">
-
+              <div className="rounded-surface relative overflow-hidden border border-white/80 bg-white/90 px-5 py-7 shadow-[0_2px_4px_rgba(140,40,60,0.03),0_28px_56px_-24px_rgba(140,40,60,0.35),inset_0_1px_0_rgba(255,255,255,1)] sm:p-9">
                 {/* Embedded Logo Core */}
                 <div className="mb-6 flex justify-center">
                   <div className="rounded-control relative flex h-16 w-16 items-center justify-center border border-rose-100 bg-linear-to-br from-white to-rose-50 shadow-[inset_0_1.5px_0_rgba(255,255,255,1),0_10px_24px_-10px_rgba(225,29,72,0.45)]">
@@ -124,15 +123,16 @@ export default async function LoginPage({ searchParams }: Props) {
                   </>
                 )}
 
-                {/* Trust strip */}
-                <div className="mt-6 flex items-center justify-center gap-2 px-4 py-2">
-                  <ShieldCheck
-                    size={13}
-                    className="shrink-0 text-emerald-500"
-                  />
-                  <p className="text-[11.5px] text-slate-500">
+                {/* Trust strip: one line, phones included */}
+                <div className="mt-6 flex justify-center">
+                  <p className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50/60 px-3 py-1.5 text-[11.5px] whitespace-nowrap text-slate-600">
+                    <ShieldCheck
+                      size={13}
+                      className="shrink-0 text-emerald-600"
+                      aria-hidden="true"
+                    />
                     {codeDomains.length > 0
-                      ? "Microsoft Entra ID or a one-time email code"
+                      ? "Entra ID or one-time email code"
                       : "Protected by Microsoft Entra ID"}
                   </p>
                 </div>

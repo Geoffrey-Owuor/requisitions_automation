@@ -9,14 +9,7 @@ import {
   MyAdvanceRequest,
 } from "@/serverActions/PublicServerActions/GetMyAdvanceRequests";
 import SalaryAdvanceRequestModal from "./SalaryAdvanceRequestModal";
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("en-GB", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
+import { repaymentStartLabel } from "@/lib/advanceAlterations";
 
 // Row counts per staff member are small (bounded by the active-request lock
 // in SubmitAdvanceForm.ts), so this fetches once on mount and renders
@@ -98,10 +91,15 @@ export default function SalaryAdvanceHistorySection() {
             </p>
             <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
               <CalendarClock size={13} />
-              Repayment started {formatDate(request.repaymentStartDate)}
+              {repaymentStartLabel(request.repaymentStartDate)}
             </p>
           </div>
           <div className="flex items-center gap-3">
+            {request.endedAt && (
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                Ended
+              </span>
+            )}
             <StatusFormatter status={request.approvalStatus} />
             <ChevronRight
               size={16}

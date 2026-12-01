@@ -1,4 +1,5 @@
 "use server";
+import { CANCEL_PENDING_INCREASE_SQL } from "@/lib/salaryAdvanceRules";
 import { pool } from "@/lib/db";
 import { PoolClient } from "pg";
 import { AdvanceEmailSender } from "@/services/AdvanceEmailSender";
@@ -11,7 +12,10 @@ export async function ReviewSalaryAdvance(
 ) {
   const user = await getHrAdvanceSession();
   if (!user)
-    return { success: false, message: "You are not authorized to review salary advances" };
+    return {
+      success: false,
+      message: "You are not authorized to review salary advances",
+    };
 
   let client: PoolClient | undefined;
 
@@ -62,6 +66,9 @@ export async function ReviewSalaryAdvance(
     `;
 
     await client.query(updateQuery, [status, finalComments, request_id]);
+    if (status === "declined") {
+      await client.query(CANCEL_PENDING_INCREASE_SQL, [request_id]);
+    }
 
     await client.query("COMMIT");
 

@@ -49,6 +49,7 @@ const ALTERED_FILTER_OPTIONS: { value: AlteredFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "altered", label: "Altered" },
   { value: "not_altered", label: "Not altered" },
+  { value: "increase_pending", label: "Increase pending" },
 ];
 
 function FilterChipGroup<T extends string>({
@@ -442,6 +443,11 @@ export function SalaryAdvanceRowCells({ req }: { req: SalaryAdvanceData }) {
         >
           {req.request_type}
         </span>
+        {req.ended_at && (
+          <span className="ml-1.5 inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+            Ended
+          </span>
+        )}
       </td>
 
       {/* Exported */}
@@ -455,12 +461,18 @@ export function SalaryAdvanceRowCells({ req }: { req: SalaryAdvanceData }) {
 
       {/* Altered */}
       <td className="px-6 py-5">
-        <FlagBadge
-          value={req.altered}
-          trueLabel="Altered"
-          falseLabel="—"
-          tone="violet"
-        />
+        {req.increase_pending ? (
+          <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-amber-700">
+            Increase pending
+          </span>
+        ) : (
+          <FlagBadge
+            value={req.altered}
+            trueLabel="Altered"
+            falseLabel="—"
+            tone="violet"
+          />
+        )}
       </td>
 
       {/* Requisition Date */}

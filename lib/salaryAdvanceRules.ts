@@ -13,17 +13,24 @@ export interface ActiveAdvanceRow {
   approval_status: string;
 }
 
-// Months elapsed and remaining, computed in SQL (AGE against
-// repayment_start_date) so the same definition is used everywhere a
-// request's installment period needs to be evaluated — including the
-// self-service history view (serverActions/PublicServerActions/GetMyAdvanceRequests.ts),
-// which is not restricted to active (non-declined) requests like the query
-// below and so can't reuse ACTIVE_ADVANCES_QUERY wholesale.
+// Installments deducted so far and still to come, computed in SQL so the
+// same definition is used everywhere a request's installment period needs to
+// be evaluated — including the self-service history view
+// (serverActions/PublicServerActions/GetMyAdvanceRequests.ts), which is not
+// restricted to active (non-declined) requests like the query below and so
+// can't reuse ACTIVE_ADVANCES_QUERY wholesale. A deduction counts from the
+// day it falls due (the start date, then the same day each month), in
+// Nairobi time: one has been made on the start date itself, two a month
+// later, and none before it.
+const NAIROBI_TODAY = `(CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Nairobi')::date`;
+const DEDUCTIONS_MADE = `
+    (CASE WHEN ${NAIROBI_TODAY} < repayment_start_date THEN 0
+      ELSE EXTRACT(YEAR FROM AGE(${NAIROBI_TODAY}, repayment_start_date)) * 12
+        + EXTRACT(MONTH FROM AGE(${NAIROBI_TODAY}, repayment_start_date)) + 1
+    END)`;
 export const INSTALLMENT_PROGRESS_SQL = `
-    (EXTRACT(YEAR FROM AGE(CURRENT_DATE, repayment_start_date)) * 12
-      + EXTRACT(MONTH FROM AGE(CURRENT_DATE, repayment_start_date)))::int AS elapsed_installments,
-    (no_of_installments - (EXTRACT(YEAR FROM AGE(CURRENT_DATE, repayment_start_date)) * 12
-      + EXTRACT(MONTH FROM AGE(CURRENT_DATE, repayment_start_date))))::int AS remaining_installments`;
+    ${DEDUCTIONS_MADE}::int AS elapsed_installments,
+    (no_of_installments - ${DEDUCTIONS_MADE})::int AS remaining_installments`;
 
 // LEFT JOIN LATERAL block aggregating a request's self-service alterations
 // into a JSON array, keyed to the outer query's salary_advances alias so it
@@ -36,11 +43,17 @@ export function alterationsJsonLateral(alias: string): string {
   return `
     LEFT JOIN LATERAL (
       SELECT json_agg(json_build_object(
+        'alterationId', a.alteration_id,
         'alterationType', a.alteration_type,
         'previousRequestType', a.previous_request_type,
         'newRequestType', a.new_request_type,
         'previousInstallments', a.previous_installments,
         'newInstallments', a.new_installments,
+        'previousAmount', a.previous_amount,
+        'newAmount', a.new_amount,
+        'status', a.status,
+        'decisionComments', a.decision_comments,
+        'decidedAt', a.decided_at,
         'exported', a.exported,
         'createdAt', a.created_at
       ) ORDER BY a.created_at) AS alterations
@@ -48,23 +61,39 @@ export function alterationsJsonLateral(alias: string): string {
     ) alt ON TRUE`;
 }
 
+// HR has acted on the request or it has gone out in an export: from then on
+// HR/Finance hold its figures, so a change is logged to the alterations
+// sheet (and an amount increase waits for HR) instead of editing the row
+// quietly. Used unaliased by the guarded writes in SubmitAlterationRequest.ts.
+export const SEEN_BY_HR_SQL = `(approval_status <> 'pending' OR exported)`;
+
 const ACTIVE_ADVANCES_QUERY = `
   SELECT
-    request_id,
-    request_type,
-    request_amount,
-    no_of_installments,
-    repayment_start_date,
+    sa.request_id,
+    sa.request_type,
+    sa.request_amount,
+    sa.no_of_installments,
+    sa.repayment_start_date,
     ${INSTALLMENT_PROGRESS_SQL},
-    exported,
-    approval_status
-  FROM salary_advances
-  WHERE staff_number = $1 AND approval_status != 'declined'
-  ORDER BY request_created_at DESC
+    sa.exported,
+    sa.approval_status,
+    pi.new_amount AS pending_increase_amount,
+    pi.created_at AS pending_increase_requested_at
+  FROM salary_advances sa
+  LEFT JOIN salary_advance_alterations pi
+    ON pi.request_id = sa.request_id AND pi.status = 'pending'
+  WHERE sa.staff_number = $1 AND sa.approval_status != 'declined'
+    AND sa.ended_at IS NULL
+  ORDER BY sa.request_created_at DESC, sa.request_id
 `;
 
+interface ActiveAdvanceQueryRow extends ActiveAdvanceRow {
+  pending_increase_amount: string | null;
+  pending_increase_requested_at: string | null;
+}
+
 async function getActiveAdvances(staffNumber: string) {
-  return query<ActiveAdvanceRow>(ACTIVE_ADVANCES_QUERY, [staffNumber]);
+  return query<ActiveAdvanceQueryRow>(ACTIVE_ADVANCES_QUERY, [staffNumber]);
 }
 
 export interface BlockingAdvance {
@@ -75,7 +104,7 @@ export interface BlockingAdvance {
 }
 
 // A staff member cannot submit a new request while they have:
-// - any active continuous request (it never completes), or
+// - an active continuous request that hasn't been ended, or
 // - an active one-off request whose installment period hasn't elapsed yet.
 export async function getBlockingActiveAdvance(
   staffNumber: string,
@@ -110,9 +139,21 @@ export async function getBlockingActiveAdvance(
 }
 
 export type AlterationType =
-  | "switch_to_oneoff"
   | "reduce_installments"
+  | "change_amount"
+  | "end_request"
+  | "cancel_increase"
   | "delete_request";
+
+// How a "change_amount" is applied: edited in place before HR has seen the
+// request (either type), or — for a continuous request HR has seen — a
+// decrease applied and logged, an increase sent to HR.
+export type AmountChangeMode = "in_place" | "continuous_logged";
+
+export interface PendingIncrease {
+  newAmount: number;
+  requestedAt: string;
+}
 
 export interface AlterationCandidate {
   requestId: string;
@@ -123,21 +164,23 @@ export interface AlterationCandidate {
   alterationType: AlterationType;
   // For "reduce_installments": the installment counts the staff may switch to.
   installmentOptions: number[];
-  // Whether this request has already appeared in a monthly export — governs
-  // whether switching/reducing needs an audit row in salary_advance_alterations,
-  // and whether the request is still eligible for self-service deletion.
+  // For "change_amount"
+  amountMode: AmountChangeMode | null;
+  // Set on every candidate of a request with an increase awaiting HR
+  pendingIncrease: PendingIncrease | null;
   exported: boolean;
   approvalStatus: string;
 }
 
-// Requests eligible for a self-service alteration:
-// - continuous -> always eligible to switch to one-off
-// - oneoff -> eligible to reduce installments only if more than one
-//   installment remains (nothing left to shorten otherwise)
-// - any type -> eligible to delete outright while still pending review and
-//   never exported (once HR has acted on it, or it's gone out in an export,
-//   self-service deletion is blocked); this can apply alongside a
-//   switch/reduce candidate for the same request.
+// Requests eligible for a self-service alteration (a request can have more
+// than one, shown together):
+// - before HR has seen it (pending, never exported), either type: change the
+//   amount in place, or delete it
+// - continuous, once HR has seen it: change the amount (a decrease applies
+//   and is logged; an increase waits for HR) and end it. While an increase
+//   is pending, only cancelling it and ending are offered.
+// - oneoff: reduce installments if more than one remains, at any stage
+//   (logged once HR has seen it)
 export async function getAlterationCandidates(
   staffNumber: string,
 ): Promise<AlterationCandidate[]> {
@@ -146,66 +189,85 @@ export async function getAlterationCandidates(
   const candidates: AlterationCandidate[] = [];
 
   for (const row of activeAdvances) {
-    if (row.request_type === "continuous") {
-      candidates.push({
-        requestId: row.request_id,
-        requestType: "continuous",
-        requestAmount: row.request_amount,
-        noOfInstallments: row.no_of_installments,
-        repaymentStartDate: row.repayment_start_date,
-        alterationType: "switch_to_oneoff",
-        installmentOptions: [],
-        exported: row.exported,
-        approvalStatus: row.approval_status,
-      });
+    const seenByHr = row.approval_status !== "pending" || row.exported;
+    const pendingIncrease: PendingIncrease | null =
+      row.pending_increase_amount != null
+        ? {
+            newAmount: Number(row.pending_increase_amount),
+            requestedAt: row.pending_increase_requested_at ?? "",
+          }
+        : null;
+
+    const candidate = (
+      alterationType: AlterationType,
+      extra: Partial<AlterationCandidate> = {},
+    ): AlterationCandidate => ({
+      requestId: row.request_id,
+      requestType: row.request_type === "continuous" ? "continuous" : "oneoff",
+      requestAmount: Number(row.request_amount),
+      noOfInstallments: row.no_of_installments,
+      repaymentStartDate: row.repayment_start_date,
+      alterationType,
+      installmentOptions: [],
+      amountMode: null,
+      pendingIncrease,
+      exported: row.exported,
+      approvalStatus: row.approval_status,
+      ...extra,
+    });
+
+    if (!seenByHr) {
+      candidates.push(candidate("change_amount", { amountMode: "in_place" }));
+    } else if (row.request_type === "continuous") {
+      candidates.push(
+        pendingIncrease
+          ? candidate("cancel_increase")
+          : candidate("change_amount", { amountMode: "continuous_logged" }),
+      );
+      candidates.push(candidate("end_request"));
     }
 
+    // Reducing stays open after approval or export (the staff member may
+    // want to clear the balance sooner); from then on it's logged to the
+    // alterations sheet so HR/Finance can reconcile it.
     if (row.request_type === "oneoff" && row.remaining_installments > 1) {
-      const elapsed = Math.max(row.elapsed_installments, 0);
+      // The new total must leave at least one deduction still to come.
       const options: number[] = [];
       for (
-        let candidate = elapsed + 1;
-        candidate < row.no_of_installments;
-        candidate++
+        let count = row.elapsed_installments + 1;
+        count < row.no_of_installments;
+        count++
       ) {
-        options.push(candidate);
+        options.push(count);
       }
 
       if (options.length > 0) {
-        candidates.push({
-          requestId: row.request_id,
-          requestType: "oneoff",
-          requestAmount: row.request_amount,
-          noOfInstallments: row.no_of_installments,
-          repaymentStartDate: row.repayment_start_date,
-          alterationType: "reduce_installments",
-          installmentOptions: options,
-          exported: row.exported,
-          approvalStatus: row.approval_status,
-        });
+        candidates.push(
+          candidate("reduce_installments", { installmentOptions: options }),
+        );
       }
     }
 
-    if (row.approval_status === "pending" && !row.exported) {
-      candidates.push({
-        requestId: row.request_id,
-        requestType: row.request_type === "continuous" ? "continuous" : "oneoff",
-        requestAmount: row.request_amount,
-        noOfInstallments: row.no_of_installments,
-        repaymentStartDate: row.repayment_start_date,
-        alterationType: "delete_request",
-        installmentOptions: [],
-        exported: row.exported,
-        approvalStatus: row.approval_status,
-      });
+    if (!seenByHr) {
+      candidates.push(candidate("delete_request"));
     }
   }
 
   return candidates;
 }
 
-// Human-readable completion date for a request's installment period, used
-// in the blocking error message shown to staff.
+// A requested amount: a whole number of shillings, at least 1
+export function parseAdvanceAmount(value: unknown): number | null {
+  const amount = typeof value === "string" ? Number(value) : value;
+  return typeof amount === "number" &&
+    Number.isSafeInteger(amount) &&
+    amount >= 1
+    ? amount
+    : null;
+}
+
+// The date of a request's last deduction, used in the blocking error message
+// shown to staff: a new request is allowed from that day.
 export function getInstallmentCompletionDate(
   repaymentStartDate: string,
   noOfInstallments: number,
@@ -213,7 +275,13 @@ export function getInstallmentCompletionDate(
   const start = new Date(repaymentStartDate);
   return new Date(
     start.getFullYear(),
-    start.getMonth() + noOfInstallments,
+    start.getMonth() + noOfInstallments - 1,
     start.getDate(),
   );
 }
+
+// Run (with the request id as $1) when HR declines a request: an increase
+// still waiting on it has nothing left to apply to.
+export const CANCEL_PENDING_INCREASE_SQL = `
+  UPDATE salary_advance_alterations SET status = 'cancelled', decided_at = NOW()
+  WHERE request_id = $1 AND status = 'pending'`;

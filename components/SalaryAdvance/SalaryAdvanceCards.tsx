@@ -1,16 +1,13 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Banknote,
   Repeat,
   FileDigit,
-  BarChart3,
   Activity,
   Layers,
   BadgeCent,
   RotateCcw,
   SendHorizontal,
-  History,
 } from "lucide-react";
 import {
   GetSalaryAdvanceCounts,
@@ -26,11 +23,119 @@ const DefaultCardCounts: SalaryAdvanceCounts = {
   continuous: 0,
   pendingExport: 0,
   altered: 0,
+  increasePending: 0,
 };
 
 const maxCount = (count: number) => {
   return count > 500 ? "500+" : count;
 };
+
+// The grid follows the page area's width (a container query), not the
+// window's: with the sidebar expanded the page area is ~900px on a 1200px
+// window, where viewport breakpoints squeezed four cards until their labels
+// wrapped. Two columns from 42rem (the third card spans both), three from
+// 64rem.
+const GRID = "grid grid-cols-1 gap-5 @2xl:grid-cols-2 @5xl:grid-cols-3";
+const LAST_CARD_SPAN = "@2xl:col-span-2 @5xl:col-span-1";
+
+const CARD =
+  "rounded-surface relative flex flex-col overflow-hidden border border-gray-200 bg-white p-5 shadow-[0_8px_16px_rgba(60,100,160,0.04)]";
+
+const TONES = {
+  neutral: {
+    tile: "border-gray-100 bg-gray-50",
+    label: "text-gray-600",
+    value: "text-gray-800",
+  },
+  amber: {
+    tile: "border-amber-100/50 bg-amber-50/50",
+    label: "text-amber-600",
+    value: "text-amber-700",
+  },
+  emerald: {
+    tile: "border-emerald-100/50 bg-emerald-50/50",
+    label: "text-emerald-600",
+    value: "text-emerald-700",
+  },
+  red: {
+    tile: "border-red-100/50 bg-red-50/50",
+    label: "text-red-600",
+    value: "text-red-700",
+  },
+  violet: {
+    tile: "border-violet-100/50 bg-violet-50/50",
+    label: "text-violet-600",
+    value: "text-violet-700",
+  },
+} as const;
+
+function CardHeader({
+  icon: Icon,
+  iconClass,
+  title,
+  subtitle,
+  aside,
+}: {
+  icon: React.ElementType;
+  iconClass: string;
+  title: string;
+  subtitle: string;
+  aside?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-4 flex items-center gap-3">
+      <div
+        className={`rounded-control flex h-10 w-10 shrink-0 items-center justify-center ${iconClass}`}
+      >
+        <Icon size={20} strokeWidth={2} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate text-sm font-semibold text-gray-900">
+          {title}
+        </h3>
+        <p className="truncate text-[11px] font-bold tracking-widest text-gray-400 uppercase">
+          {subtitle}
+        </p>
+      </div>
+      {aside}
+    </div>
+  );
+}
+
+// One figure in a card. The label stays on one line (truncated with its
+// full text as a tooltip if a narrow column ever squeezes it) and the
+// number sits at the bottom, so tiles side by side always line up.
+function Tile({
+  label,
+  value,
+  tone = "neutral",
+  icon: Icon,
+  title,
+}: {
+  label: string;
+  value: number;
+  tone?: keyof typeof TONES;
+  icon?: React.ElementType;
+  title?: string;
+}) {
+  const styles = TONES[tone];
+  return (
+    <div
+      title={title ?? label}
+      className={`rounded-control flex min-w-0 flex-col justify-between gap-1 border p-2.5 ${styles.tile}`}
+    >
+      <div
+        className={`flex min-w-0 items-center gap-1.5 text-xs font-bold tracking-wide ${styles.label}`}
+      >
+        {Icon && <Icon size={14} strokeWidth={2} className="shrink-0" />}
+        <span className="truncate">{label}</span>
+      </div>
+      <span className={`text-xl font-bold tabular-nums ${styles.value}`}>
+        {maxCount(value)}
+      </span>
+    </div>
+  );
+}
 
 export default function SalaryAdvanceCards() {
   const {
@@ -44,13 +149,13 @@ export default function SalaryAdvanceCards() {
 
   if (isPending) {
     return (
-      <div className="mb-6">
+      <div className="@container mb-6">
         <div className="rounded-surface mb-5.5 h-6 w-64 animate-pulse bg-neutral-100" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={GRID}>
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="rounded-surface h-42 animate-pulse bg-neutral-100 shadow-[0_8px_16px_rgba(60,100,160,0.02)]"
+              className={`rounded-surface h-39 animate-pulse bg-neutral-100 shadow-[0_8px_16px_rgba(60,100,160,0.02)] ${i === 3 ? LAST_CARD_SPAN : ""}`}
             />
           ))}
         </div>
@@ -59,7 +164,7 @@ export default function SalaryAdvanceCards() {
   }
 
   return (
-    <div className="mb-6">
+    <div className="@container mb-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <span className="flex items-center gap-2 font-medium text-neutral-700">
           <BadgeCent className="h-5 w-5" />
@@ -69,168 +174,76 @@ export default function SalaryAdvanceCards() {
         {/* Refetch button */}
         <button
           onClick={() => refetch()}
-          title="refetch card counts"
+          title="Refresh the counts"
+          aria-label="Refresh the counts"
           className="rounded-control bg-neutral-200/70 p-2 hover:bg-neutral-200"
         >
           <RotateCcw className="h-4 w-4" />
         </button>
       </div>
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {/* 1. Total Overview Card */}
-        <div className="rounded-surface relative overflow-hidden border border-gray-200 bg-white p-5 shadow-[0_8px_16px_rgba(60,100,160,0.04)]">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="rounded-control flex h-10 w-10 items-center justify-center bg-neutral-100 text-neutral-600">
-              <BarChart3 size={20} strokeWidth={2} />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-gray-900">
-                Total Requests
-              </h3>
-              <p className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">
-                Lifetime
-              </p>
-            </div>
-          </div>
-          <div className="flex items-end gap-2">
-            <span className="text-4xl font-bold tracking-tight text-slate-800">
-              {maxCount(counts.total)}
-            </span>
-            <span className="mb-1 text-sm text-gray-500">Submissions</span>
-          </div>
-          <Banknote className="absolute -right-4 -bottom-4 h-24 w-24 text-neutral-200 opacity-50" />
-        </div>
-
-        {/* 2. Status Breakdown Card */}
-        <div className="rounded-surface relative overflow-hidden border border-gray-200 bg-white p-5 shadow-[0_8px_16px_rgba(60,100,160,0.04)]">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="rounded-control flex h-10 w-10 items-center justify-center bg-blue-50 text-blue-600">
-              <Activity size={20} strokeWidth={2} />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-gray-900">
-                Status Breakdown
-              </h3>
-              <p className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">
-                Workflow State
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-control flex flex-col gap-1 border border-amber-100/50 bg-amber-50/50 p-2">
-              <div className="flex items-center gap-1.5 text-amber-600">
-                <span className="text-xs font-bold tracking-wide">Pending</span>
+      <div className={GRID}>
+        {/* Status, with the lifetime total */}
+        <div className={CARD}>
+          <CardHeader
+            icon={Activity}
+            iconClass="bg-blue-50 text-blue-600"
+            title="Status Breakdown"
+            subtitle="Workflow State"
+            aside={
+              <div className="shrink-0 text-right">
+                <p className="text-xl leading-none font-bold text-slate-800 tabular-nums">
+                  {maxCount(counts.total)}
+                </p>
+                <p className="mt-1 text-[11px] text-gray-400">total</p>
               </div>
-              <span className="text-lg font-bold text-amber-700">
-                {maxCount(counts.pending)}
-              </span>
-            </div>
-
-            <div className="rounded-control flex flex-col gap-1 border border-emerald-100/50 bg-emerald-50/50 p-2">
-              <div className="flex items-center gap-1.5 text-emerald-600">
-                <span className="text-xs font-bold tracking-wide">
-                  Approved
-                </span>
-              </div>
-              <span className="text-lg font-bold text-emerald-700">
-                {maxCount(counts.approved)}
-              </span>
-            </div>
-
-            <div className="rounded-control flex flex-col gap-1 border border-red-100/50 bg-red-50/50 p-2">
-              <div className="flex items-center gap-1.5 text-red-600">
-                <span className="text-xs font-bold tracking-wide">
-                  Declined
-                </span>
-              </div>
-              <span className="text-lg font-bold text-red-700">
-                {maxCount(counts.declined)}
-              </span>
-            </div>
+            }
+          />
+          <div className="mt-auto grid grid-cols-3 gap-2">
+            <Tile label="Pending" value={counts.pending} tone="amber" />
+            <Tile label="Approved" value={counts.approved} tone="emerald" />
+            <Tile label="Declined" value={counts.declined} tone="red" />
           </div>
         </div>
 
-        {/* 3. Request Types Card */}
-        <div className="rounded-surface relative overflow-hidden border border-gray-200 bg-white p-5 shadow-[0_8px_16px_rgba(60,100,160,0.04)]">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="rounded-control flex h-10 w-10 items-center justify-center bg-purple-50 text-purple-600">
-              <Layers size={20} strokeWidth={2} />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-gray-900">
-                Request Types
-              </h3>
-              <p className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">
-                Category
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-control flex flex-col gap-1 border border-gray-100 bg-gray-50 p-2.5">
-              <div className="flex items-center gap-1.5 text-gray-500">
-                <FileDigit size={14} strokeWidth={2} />
-                <span className="text-xs font-bold tracking-wide text-gray-600">
-                  One-Off
-                </span>
-              </div>
-              <span className="text-xl font-bold text-gray-800">
-                {maxCount(counts.oneoff)}
-              </span>
-            </div>
-
-            <div className="rounded-control flex flex-col gap-1 border border-gray-100 bg-gray-50 p-2.5">
-              <div className="flex items-center gap-1.5 text-gray-500">
-                <Repeat size={14} strokeWidth={2} />
-                <span className="text-xs font-bold tracking-wide text-gray-600">
-                  Continuous
-                </span>
-              </div>
-              <span className="text-xl font-bold text-gray-800">
-                {maxCount(counts.continuous)}
-              </span>
-            </div>
+        {/* Request types */}
+        <div className={CARD}>
+          <CardHeader
+            icon={Layers}
+            iconClass="bg-purple-50 text-purple-600"
+            title="Request Types"
+            subtitle="Category"
+          />
+          <div className="mt-auto grid grid-cols-2 gap-2">
+            <Tile label="One-Off" value={counts.oneoff} icon={FileDigit} />
+            <Tile label="Continuous" value={counts.continuous} icon={Repeat} />
           </div>
         </div>
 
-        {/* 4. Export & Alterations Card */}
-        <div className="rounded-surface relative overflow-hidden border border-gray-200 bg-white p-5 shadow-[0_8px_16px_rgba(60,100,160,0.04)]">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="rounded-control flex h-10 w-10 items-center justify-center bg-red-50 text-red-500">
-              <SendHorizontal size={20} strokeWidth={2} />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-gray-900">
-                Export & Alterations
-              </h3>
-              <p className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">
-                Reporting State
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-control flex flex-col gap-1 border border-gray-100 bg-gray-50 p-2.5">
-              <div className="flex items-center gap-1.5 text-gray-500">
-                <SendHorizontal size={14} strokeWidth={2} />
-                <span className="text-xs font-bold tracking-wide text-gray-600">
-                  Unexported
-                </span>
-              </div>
-              <span className="text-xl font-bold text-gray-800">
-                {maxCount(counts.pendingExport)}
-              </span>
-            </div>
-
-            <div className="rounded-control flex flex-col gap-1 border border-violet-100/50 bg-violet-50/50 p-2.5">
-              <div className="flex items-center gap-1.5 text-violet-600">
-                <History size={14} strokeWidth={2} />
-                <span className="text-xs font-bold tracking-wide">Altered</span>
-              </div>
-              <span className="text-xl font-bold text-violet-700">
-                {maxCount(counts.altered)}
-              </span>
-            </div>
+        {/* Export & alterations */}
+        <div className={`${CARD} ${LAST_CARD_SPAN}`}>
+          <CardHeader
+            icon={SendHorizontal}
+            iconClass="bg-red-50 text-red-500"
+            title="Export & Alterations"
+            subtitle="Reporting State"
+          />
+          <div className="mt-auto grid grid-cols-3 gap-2">
+            <Tile
+              label="Unexported"
+              value={counts.pendingExport}
+              title="Requests the next export will include"
+            />
+            <Tile
+              label="Altered"
+              value={counts.altered}
+              tone="violet"
+            />
+            <Tile
+              label="Increases"
+              value={counts.increasePending}
+              tone={counts.increasePending > 0 ? "amber" : "neutral"}
+              title="Continuous amount increases awaiting your review"
+            />
           </div>
         </div>
       </div>

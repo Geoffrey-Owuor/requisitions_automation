@@ -40,8 +40,8 @@ export default function SalaryAdvanceGuideline() {
             title="Schedules & Deadlines"
             items={[
               "Submission Deadline: Requests must be submitted between the 1st and the 10th of the month. Submissions close after the 10th and reopen on the 1st of the following month.",
-              "Processing Schedule: Advances are processed once per month, specifically by the 15th.",
-              "Repayment Start: Repayment can start from the 15th of the month of submission up to the end of the following month.",
+              "Processing Schedule: Advances are processed once per month, specifically by the 15th. Repayment deductions are made on the 25th.",
+              "Repayment Start: Deductions are made on the 25th. A one-off request starts on either of the next two 25ths; a continuous request starts on the next one.",
             ]}
           />
           <InfoCard
@@ -50,8 +50,8 @@ export default function SalaryAdvanceGuideline() {
             items={[
               "Legal Compliance: All advances must strictly align with the one-third (1/3) rule.",
               "Repayment Terms: The maximum repayment period for any advance is three (3) months.",
-              "Limitation: A new request cannot be submitted until any active advance's repayment installments are fully complete.",
-              'Alterations: An active continuous request can be switched to one-off, or an active one-off request\'s remaining installments reduced, from the "Modify Existing Request" option — applied immediately, with no new email or approval needed.',
+              "Limitation: A new request cannot be submitted until any active advance's repayment installments are fully complete, or an active continuous deduction has been ended.",
+              "Alterations: From the \"Modify Existing Request\" option, a request's amount can be changed while it's pending review, an active one-off request's remaining installments reduced, and an active continuous deduction lowered or ended — all applied immediately. Raising a continuous deduction needs HR's approval, and the current amount stays in effect until then.",
             ]}
           />
         </div>

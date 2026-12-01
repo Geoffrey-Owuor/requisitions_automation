@@ -1,17 +1,12 @@
 "use server";
 import { query } from "@/lib/db";
 import { getAdvanceFormSession } from "@/lib/advanceVerificationSession";
-import { INSTALLMENT_PROGRESS_SQL } from "@/lib/salaryAdvanceRules";
+import {
+  INSTALLMENT_PROGRESS_SQL,
+  alterationsJsonLateral,
+} from "@/lib/salaryAdvanceRules";
+import type { AdvanceAlteration } from "@/lib/advanceAlterations";
 import { MessageResponse } from "./SubmitAdvanceForm";
-
-export interface AdvanceAlterationSummary {
-  alterationType: string;
-  previousRequestType: string | null;
-  newRequestType: string | null;
-  previousInstallments: number | null;
-  newInstallments: number | null;
-  createdAt: string;
-}
 
 export interface MyAdvanceRequest {
   requestId: string;
@@ -26,7 +21,9 @@ export interface MyAdvanceRequest {
   phoneNumber: string | null;
   elapsedInstallments: number;
   remainingInstallments: number;
-  alterations: AdvanceAlterationSummary[];
+  // Set once the staff member ended a continuous deduction
+  endedAt: string | null;
+  alterations: AdvanceAlteration[];
 }
 
 export interface MyAdvanceRequestsResponse extends MessageResponse {
@@ -46,7 +43,8 @@ interface MyAdvanceRequestRow {
   staff_phone_number: string | null;
   elapsed_installments: number;
   remaining_installments: number;
-  alterations: AdvanceAlterationSummary[];
+  ended_at: string | null;
+  alterations: AdvanceAlteration[];
 }
 
 // The staff member's full salary advance history (including declined
@@ -70,21 +68,11 @@ export async function GetMyAdvanceRequests(): Promise<MyAdvanceRequestsResponse>
       SELECT
         sa.request_id, sa.request_created_at, sa.request_type, sa.request_amount,
         sa.no_of_installments, sa.repayment_start_date, sa.approval_status,
-        sa.approver_comments, sa.exported, sa.staff_phone_number,
+        sa.approver_comments, sa.exported, sa.staff_phone_number, sa.ended_at,
         ${INSTALLMENT_PROGRESS_SQL},
         COALESCE(alt.alterations, '[]'::json) AS alterations
       FROM salary_advances sa
-      LEFT JOIN LATERAL (
-        SELECT json_agg(json_build_object(
-          'alterationType', a.alteration_type,
-          'previousRequestType', a.previous_request_type,
-          'newRequestType', a.new_request_type,
-          'previousInstallments', a.previous_installments,
-          'newInstallments', a.new_installments,
-          'createdAt', a.created_at
-        ) ORDER BY a.created_at) AS alterations
-        FROM salary_advance_alterations a WHERE a.request_id = sa.request_id
-      ) alt ON TRUE
+      ${alterationsJsonLateral("sa")}
       WHERE sa.staff_number = $1
       ORDER BY sa.request_created_at DESC
       `,
@@ -104,6 +92,7 @@ export async function GetMyAdvanceRequests(): Promise<MyAdvanceRequestsResponse>
       phoneNumber: row.staff_phone_number,
       elapsedInstallments: row.elapsed_installments,
       remainingInstallments: row.remaining_installments,
+      endedAt: row.ended_at,
       alterations: row.alterations,
     }));
 

@@ -1,4 +1,5 @@
 "use server";
+import { CANCEL_PENDING_INCREASE_SQL } from "@/lib/salaryAdvanceRules";
 import { pool } from "@/lib/db";
 import { PoolClient } from "pg";
 import { AdvanceEmailSender } from "@/services/AdvanceEmailSender";
@@ -46,7 +47,10 @@ export async function BatchReviewSalaryAdvance(
 ) {
   const user = await getHrAdvanceSession();
   if (!user)
-    return { success: false, message: "You are not authorized to review salary advances" };
+    return {
+      success: false,
+      message: "You are not authorized to review salary advances",
+    };
 
   if (!requestIds || requestIds.length === 0)
     return { success: false, message: "No requests were selected" };
@@ -75,6 +79,9 @@ export async function BatchReviewSalaryAdvance(
 
       if (rows.length > 0) {
         updated.push({ requestId, staffEmail: rows[0].staff_email });
+        if (status === "declined") {
+          await client.query(CANCEL_PENDING_INCREASE_SQL, [requestId]);
+        }
       }
     }
 

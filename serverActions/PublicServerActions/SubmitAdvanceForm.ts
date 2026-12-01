@@ -9,7 +9,7 @@ import {
 } from "@/lib/salaryAdvanceRules";
 import {
   getAdvanceSubmissionWindow,
-  isRepaymentStartDateAllowed,
+  resolveRepaymentStartDate,
 } from "@/lib/salaryAdvanceWindow";
 import { isAdvancePhoneRequired, normalizeKenyanPhone } from "@/public/assets";
 
@@ -50,11 +50,20 @@ export async function SubmitAdvanceForm(
       };
     }
 
-    if (!isRepaymentStartDateAllowed(repaymentStartDate, submissionWindow)) {
+    // Repayment starts on a 25th: a continuous request on the next one, a
+    // one-off on whichever of the next two was picked.
+    const startDate = resolveRepaymentStartDate(
+      requestType,
+      repaymentStartDate,
+      submissionWindow,
+    );
+
+    if (!startDate) {
       return {
         type: "error",
-        message:
-          "Choose a repayment start date from the 15th of this month (or today, if later) to the end of next month.",
+        message: `Choose a repayment start date of ${submissionWindow.repaymentStartOptions
+          .map((option) => option.label)
+          .join(" or ")}.`,
       };
     }
 
@@ -97,7 +106,7 @@ export async function SubmitAdvanceForm(
       );
       return {
         type: "error",
-        message: `You have an active salary advance request whose repayment installments are not yet complete. You can submit a new request once installments are complete on ${completionDate.toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" })}.`,
+        message: `You have an active salary advance request whose repayment installments are not yet complete. Its last installment is deducted on ${completionDate.toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric" })}, and you can submit a new request from then.`,
       };
     }
 
@@ -117,7 +126,7 @@ export async function SubmitAdvanceForm(
         normalizedPhone,
         Number(requestAmount),
         Number(installments),
-        repaymentStartDate,
+        startDate,
         requestType,
       ],
     );

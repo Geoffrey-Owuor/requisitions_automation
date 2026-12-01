@@ -27,7 +27,7 @@ const LoginWrapper = ({ returnTo }: { returnTo?: string }) => {
         type="submit"
         disabled={isLoading}
         aria-busy={isLoading}
-        className="rounded-control hover:border-brand-200 hover:bg-brand-50/60 focus-visible:outline-brand-600 flex w-full cursor-pointer items-center justify-center gap-2.5 border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-90"
+        className="rounded-control hover:border-brand-200 hover:bg-brand-50/60 focus-visible:outline-brand-600 flex w-full cursor-pointer items-center justify-center gap-2.5 border border-slate-200 bg-white px-3 py-3 text-sm font-semibold whitespace-nowrap text-slate-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-90 sm:px-4"
       >
         <MicrosoftIcon />
 

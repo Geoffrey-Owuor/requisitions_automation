@@ -3,7 +3,7 @@ import { CalendarClock, History } from "lucide-react";
 import StatusFormatter from "@/components/Dashboard/StatusFormatter";
 import { Modal, useLastDefined } from "../Modal";
 import { MyAdvanceRequest } from "@/serverActions/PublicServerActions/GetMyAdvanceRequests";
-import { ALTERATION_TYPE_LABELS } from "@/public/assets";
+import { AlterationHistoryList } from "./AlterationHistoryList";
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString("en-GB", {
@@ -59,7 +59,9 @@ export default function SalaryAdvanceRequestModal({
         </div>
         <div className="rounded-control bg-slate-50 p-3">
           <p className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-            Repayment Started
+            {new Date(shown.repaymentStartDate) <= new Date()
+              ? "Repayment Started"
+              : "Repayment Starts"}
           </p>
           <p className="flex items-center gap-1 text-sm font-semibold text-[#1e1b1b]">
             <CalendarClock size={13} className="text-slate-400" />
@@ -90,6 +92,12 @@ export default function SalaryAdvanceRequestModal({
         </div>
       )}
 
+      {shown.endedAt && (
+        <p className="rounded-control bg-slate-100 p-3 text-[13px] text-slate-700">
+          You ended this continuous deduction on {formatDate(shown.endedAt)}.
+        </p>
+      )}
+
       <p className="text-[11px] text-slate-400">
         {shown.approvalStatus !== "pending"
           ? "Reviewed by HR - no further export needed."
@@ -104,25 +112,7 @@ export default function SalaryAdvanceRequestModal({
             <History size={13} />
             Alteration History
           </div>
-          <div className="space-y-2">
-            {shown.alterations.map((alteration, idx) => (
-              <div
-                key={idx}
-                className="rounded-control bg-slate-50 p-3 text-[13px] text-slate-700"
-              >
-                <p className="font-medium text-[#1e1b1b]">
-                  {ALTERATION_TYPE_LABELS[alteration.alterationType] ??
-                    alteration.alterationType}
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {formatDate(alteration.createdAt)}
-                  {alteration.previousInstallments != null &&
-                    alteration.newInstallments != null &&
-                    ` · ${alteration.previousInstallments} → ${alteration.newInstallments} installments`}
-                </p>
-              </div>
-            ))}
-          </div>
+          <AlterationHistoryList alterations={shown.alterations} />
         </div>
       )}
     </Modal>

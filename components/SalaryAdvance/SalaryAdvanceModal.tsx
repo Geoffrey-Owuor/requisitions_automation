@@ -8,14 +8,13 @@ import {
   Banknote,
   CircleDollarSign,
   History,
+  TrendingUp,
 } from "lucide-react";
 import { useAlertStore } from "@/store/useAlertStore";
 import StatusFormatter from "../Dashboard/StatusFormatter";
-import {
-  ALTERATION_TYPE_LABELS,
-  dateFormatter,
-  formatPhoneForDisplay,
-} from "@/public/assets";
+import { dateFormatter, formatPhoneForDisplay } from "@/public/assets";
+import { AlterationHistoryList } from "./AlterationHistoryList";
+import { ReviewAdvanceIncrease } from "@/serverActions/ReviewAdvanceIncrease";
 import { Modal } from "@/components/Modal";
 import { SalaryAdvanceData } from "@/serverActions/GetSalaryAdvanceData";
 import { FlagBadge } from "./FlagBadge";
@@ -78,6 +77,10 @@ export function SalaryAdvanceModal({
   const [loadingAction, setLoadingAction] = useState<
     "approved" | "declined" | null
   >(null);
+  const [increaseComments, setIncreaseComments] = useState("");
+  const [increaseAction, setIncreaseAction] = useState<
+    "approved" | "declined" | null
+  >(null);
 
   const triggerAlert = useAlertStore((state) => state.triggerAlert);
 
@@ -102,13 +105,38 @@ export function SalaryAdvanceModal({
     }
   };
 
+  const handleIncreaseReview = async (
+    alterationId: string,
+    decision: "approved" | "declined",
+  ) => {
+    setIncreaseAction(decision);
+    const result = await ReviewAdvanceIncrease(
+      alterationId,
+      decision,
+      increaseComments,
+    );
+    setIncreaseAction(null);
+
+    triggerAlert(result.ok ? "success" : "error", result.message);
+    if (result.ok) {
+      setIncreaseComments("");
+      queryClient.invalidateQueries({ queryKey: ["SalaryAdvancesCounts"] });
+      onSuccess?.();
+      onClose();
+    }
+  };
+
+  const pendingIncrease = data.alterations.find(
+    (alteration) => alteration.status === "pending",
+  );
+  const isContinuous = data.request_type === "continuous";
   const isPending = data.approval_status?.toLowerCase() === "pending";
   // Only HR reviews, from the HR dashboard; ReviewSalaryAdvance re-checks
   const canReview = isPending && !readOnly;
 
   // No closing while a review is being saved
   const handleClose = () => {
-    if (loadingAction === null) onClose();
+    if (loadingAction === null && increaseAction === null) onClose();
   };
 
   return (
@@ -120,7 +148,9 @@ export function SalaryAdvanceModal({
       subtitle={dateFormatter(data.request_created_at)}
       bodyClassName="space-y-6 p-5 sm:p-6"
     >
-      {loadingAction !== null && <SubmittingOverlay />}
+      {(loadingAction !== null || increaseAction !== null) && (
+        <SubmittingOverlay />
+      )}
       {/* — Employee Info — */}
       <section>
         <SectionHeader icon={UserRound} title="Employee Details" />
@@ -145,7 +175,7 @@ export function SalaryAdvanceModal({
         <SectionHeader icon={Banknote} title="Advance Details" />
         <div className="rounded-surface grid grid-cols-2 gap-4 border border-gray-100 bg-neutral-50 p-4">
           <Field
-            label="Request Amount"
+            label={isContinuous ? "Monthly Amount" : "Request Amount"}
             value={`KES ${Number(data.request_amount).toLocaleString()}`}
           />
           <Field label="Installments" value={data.no_of_installments} />
@@ -179,43 +209,97 @@ export function SalaryAdvanceModal({
             }
           />
         </div>
-        {!data.exported && (
+        {data.ended_at && (
+          <p className="rounded-control mt-3 bg-slate-100 p-3 text-[13px] text-slate-700">
+            The staff member ended this continuous deduction on{" "}
+            {dateFormatter(data.ended_at)}.
+          </p>
+        )}
+        {!data.exported && isPending && (
           <p className="mt-3 text-[11px] text-gray-400">
-            Not yet included in an HR/Finance export — the staff member can
-            still delete or alter this request without an audit trail.
+            Not yet reviewed or included in an HR/Finance export — the staff
+            member can still change the amount or delete this request without an
+            audit trail.
           </p>
         )}
       </section>
+
+      {/* — Pending amount increase — */}
+      {pendingIncrease && (
+        <section>
+          <SectionHeader icon={TrendingUp} title="Increase Request" />
+          <div className="rounded-surface space-y-4 border border-amber-100 bg-amber-50/50 p-4">
+            <p className="text-sm text-[#1e1b1b]">
+              Asked on {dateFormatter(pendingIncrease.createdAt)} to raise the
+              monthly deduction from{" "}
+              <strong>
+                KES {Number(pendingIncrease.previousAmount).toLocaleString()}
+              </strong>{" "}
+              to{" "}
+              <strong>
+                KES {Number(pendingIncrease.newAmount).toLocaleString()}
+              </strong>
+              . The current amount stays in effect until you approve.
+            </p>
+            {!readOnly && (
+              <>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold tracking-widest text-gray-400 uppercase">
+                    Comments for the staff member
+                  </label>
+                  <textarea
+                    value={increaseComments}
+                    onChange={(e) => setIncreaseComments(e.target.value)}
+                    placeholder="Optional - included in their email"
+                    className="rounded-control w-full border border-gray-200 bg-white p-3 text-sm text-gray-700 shadow-sm outline-hidden transition-all focus:border-red-400 focus:ring-4 focus:ring-red-500/5"
+                    rows={2}
+                  />
+                </div>
+                <div className="flex items-center justify-end gap-3">
+                  <button
+                    onClick={() =>
+                      handleIncreaseReview(
+                        pendingIncrease.alterationId,
+                        "declined",
+                      )
+                    }
+                    disabled={increaseAction !== null}
+                    className="rounded-control flex items-center gap-2 border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-100 disabled:opacity-50"
+                  >
+                    <X size={16} />
+                    Decline
+                    <span className="hidden sm:inline">increase</span>
+                  </button>
+                  <button
+                    onClick={() =>
+                      handleIncreaseReview(
+                        pendingIncrease.alterationId,
+                        "approved",
+                      )
+                    }
+                    disabled={increaseAction !== null}
+                    className="rounded-control flex items-center gap-2 bg-slate-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-900 disabled:opacity-50"
+                  >
+                    <Check size={16} />
+                    Approve
+                    <span className="hidden sm:inline">increase</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* — Alteration History — */}
       {data.alterations.length > 0 && (
         <section>
           <SectionHeader icon={History} title="Alteration History" />
-          <div className="rounded-surface space-y-2 border border-gray-100 bg-neutral-50 p-4">
-            {data.alterations.map((alteration, idx) => (
-              <div
-                key={idx}
-                className="rounded-control bg-slate-50 p-3 text-[13px] text-slate-700"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-medium text-[#1e1b1b]">
-                    {ALTERATION_TYPE_LABELS[alteration.alterationType] ??
-                      alteration.alterationType}
-                  </p>
-                  <FlagBadge
-                    value={alteration.exported}
-                    trueLabel="Exported"
-                    falseLabel="Pending"
-                  />
-                </div>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {dateFormatter(alteration.createdAt)}
-                  {alteration.previousInstallments != null &&
-                    alteration.newInstallments != null &&
-                    ` · ${alteration.previousInstallments} → ${alteration.newInstallments} installments`}
-                </p>
-              </div>
-            ))}
+          <div className="rounded-surface border border-gray-100 bg-neutral-50 p-4">
+            <AlterationHistoryList
+              alterations={data.alterations}
+              showExported
+            />
           </div>
         </section>
       )}

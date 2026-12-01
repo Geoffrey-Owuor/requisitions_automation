@@ -30,6 +30,9 @@ const Header = ({
   const onHome = pathname === "/";
   const onGuidelines = pathname.startsWith("/guidelines");
   const onLogin = pathname.startsWith("/login");
+  // Two items beside the brand (Dashboard or Login, then Guidelines) don't
+  // fit a phone with labels, so Guidelines is an icon there
+  const compactGuidelines = signedIn || !onLogin;
 
   // The non-home Login: when loginReturnsHere, sends the current path + query
   // as returnTo (read at submit time, so no useSearchParams Suspense boundary)
@@ -49,14 +52,17 @@ const Header = ({
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5">
           <Brand showText={true} />
 
-          <nav className="flex items-center gap-1.5">
+          {/* On phones the two links are icons, or the brand text wrapped
+              and Guidelines ran off the edge (the signed-in 404) */}
+          <nav className="flex shrink-0 items-center gap-1.5">
             {signedIn && !onGuidelines && (
               <Link
                 href="/dashboard"
-                className="rounded-control hover:bg-brand-50 hover:text-brand-700 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 transition-colors"
+                aria-label="Dashboard"
+                className="rounded-control hover:bg-brand-50 hover:text-brand-700 flex items-center gap-1.5 px-2.5 py-2 text-sm font-medium text-slate-600 transition-colors sm:px-3"
               >
-                <CircleGauge size={14} />
-                <span>Dashboard</span>
+                <CircleGauge size={16} className="sm:size-3.5" />
+                <span className="hidden sm:inline">Dashboard</span>
               </Link>
             )}
 
@@ -88,10 +94,17 @@ const Header = ({
             ) : (
               <Link
                 href="/guidelines/travel"
-                className="rounded-control bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-white transition-colors"
+                aria-label={compactGuidelines ? "Guidelines" : undefined}
+                className={`rounded-control bg-brand-600 hover:bg-brand-700 flex items-center gap-1.5 py-2 text-sm font-semibold text-white transition-colors ${
+                  compactGuidelines ? "px-2.5 sm:px-3.5" : "px-3.5"
+                }`}
               >
                 <BookText size={14} />
-                <span>Guidelines</span>
+                <span
+                  className={compactGuidelines ? "hidden sm:inline" : undefined}
+                >
+                  Guidelines
+                </span>
               </Link>
             )}
           </nav>

@@ -1,7 +1,9 @@
 "use server";
 import { query } from "@/lib/db";
 import { getHrAdvanceSession } from "@/lib/salaryAdvanceAccess";
+import type { AdvanceAlteration } from "@/lib/advanceAlterations";
 import {
+  INCREASE_PENDING_SQL,
   ADVANCE_SEARCHABLE_COLUMNS,
   ADVANCE_TABLE_COLUMNS,
   ADVANCE_TABLE_FROM,
@@ -12,16 +14,6 @@ import {
   toPaginatedResult,
   toSafeOffsetLimit,
 } from "@/lib/pagination";
-
-export interface SalaryAdvanceAlteration {
-  alterationType: string;
-  previousRequestType: string | null;
-  newRequestType: string | null;
-  previousInstallments: number | null;
-  newInstallments: number | null;
-  exported: boolean;
-  createdAt: string;
-}
 
 export interface SalaryAdvanceData {
   request_id: string;
@@ -39,16 +31,23 @@ export interface SalaryAdvanceData {
   approval_status: string;
   approver_comments: string;
   exported: boolean;
-  // Whether this request has an audit row in salary_advance_alterations —
-  // which, since that table is only ever written once a request is
-  // exported (see SubmitAlterationRequest.ts), reads as "altered since
-  // export" rather than "ever altered".
+  // Set once the staff member ended a continuous deduction
+  ended_at: string | null;
+  // Whether this request has a row in salary_advance_alterations — written
+  // only once HR has acted on the request or it was exported (see
+  // SubmitAlterationRequest.ts), so it reads as "altered since HR saw it".
   altered: boolean;
-  alterations: SalaryAdvanceAlteration[];
+  // An amount increase is waiting for HR (one of `alterations`)
+  increase_pending: boolean;
+  alterations: AdvanceAlteration[];
 }
 
 export type ExportedFilter = "all" | "exported" | "not_exported";
-export type AlteredFilter = "all" | "altered" | "not_altered";
+export type AlteredFilter =
+  | "all"
+  | "altered"
+  | "not_altered"
+  | "increase_pending";
 
 export interface GetSalaryAdvanceDataProps {
   page?: number;
@@ -87,6 +86,8 @@ export async function GetSalaryAdvanceData({
     conditions.push("alt.alterations IS NOT NULL");
   if (alteredFilter === "not_altered")
     conditions.push("alt.alterations IS NULL");
+  if (alteredFilter === "increase_pending")
+    conditions.push(INCREASE_PENDING_SQL);
 
   const whereClause = conditions.length
     ? `WHERE ${conditions.join(" AND ")}`
