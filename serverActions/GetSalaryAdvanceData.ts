@@ -30,6 +30,9 @@ export interface SalaryAdvanceData {
   request_type: string;
   approval_status: string;
   approver_comments: string;
+  // Who approved or declined it; null while pending, and for requests
+  // reviewed before migration 047 that weren't backfilled
+  hr_reviewed_by_email: string | null;
   exported: boolean;
   // Set once the staff member ended a continuous deduction
   ended_at: string | null;
