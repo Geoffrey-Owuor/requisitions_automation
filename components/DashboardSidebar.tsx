@@ -363,9 +363,12 @@ const SidebarToggle = ({
       {showTip && (
         <span
           aria-hidden="true"
-          className="rounded-compact pointer-events-none absolute top-1/2 left-full z-10 ml-2 -translate-y-1/2 bg-neutral-900 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-lg"
+          className="rounded-compact pointer-events-none absolute top-1/2 left-full z-10 ml-3 -translate-y-1/2 bg-neutral-900 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-lg"
         >
           {expanded ? "Collapse" : "Expand"} · Shift + S
+
+          {/* Tail pointing left, as on the rail tooltips */}
+          <span className="absolute top-1/2 -left-1 h-2.5 w-2.5 -translate-y-1/2 rotate-45 rounded-sm bg-neutral-900" />
         </span>
       )}
     </div>
