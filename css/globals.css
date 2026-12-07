@@ -103,11 +103,27 @@ html {
    Scrollers rounded with the classes below get it automatically; one inside
    a clipping rounded box sets it to the box's radius, e.g.
    [--scrollbar-inset:var(--radius-control)]. The dashboard page area has
-   none on purpose: its bar runs under the frame's corner overlays. */
+   none at its bottom on purpose: its bar runs under the frame's corner
+   overlays.
+   --scrollbar-inset-start/-end override one end. They follow
+   --scrollbar-inset unless a scroller sets them: .scrollbar-below-border
+   on a scroller right under a bar's bottom border (the dashboard top bar,
+   the mobile drawer's header, the search palette's input), and
+   .scrollbar-above-border on one right above a top border, keep the thumb
+   a few pixels off that line instead of touching it. */
 @layer base {
   * {
     --scrollbar-inset: 0px;
+    --scrollbar-inset-start: var(--scrollbar-inset);
+    --scrollbar-inset-end: var(--scrollbar-inset);
   }
+}
+
+@utility scrollbar-below-border {
+  --scrollbar-inset-start: max(var(--scrollbar-inset), 0.375rem);
+}
+@utility scrollbar-above-border {
+  --scrollbar-inset-end: max(var(--scrollbar-inset), 0.375rem);
 }
 
 .small-scrollbar.rounded-compact,
@@ -207,7 +223,7 @@ html {
     .app-scrollbars::-webkit-scrollbar-track:vertical,
     .app-scrollbars *::-webkit-scrollbar-track:vertical,
     .small-scrollbar::-webkit-scrollbar-track:vertical {
-      margin-block: var(--scrollbar-inset);
+      margin-block: var(--scrollbar-inset-start) var(--scrollbar-inset-end);
     }
     .app-scrollbars::-webkit-scrollbar-track:horizontal,
     .app-scrollbars *::-webkit-scrollbar-track:horizontal,

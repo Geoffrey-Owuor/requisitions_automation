@@ -44,7 +44,7 @@ const DashboardWrapper = ({
             <DashboardTopBar />
             <div
               id="dashboard-wrapper"
-              className="layout-scrollbar app-scrollbars min-h-0 flex-1 bg-white"
+              className="layout-scrollbar app-scrollbars custom:scrollbar-below-border min-h-0 flex-1 bg-white"
             >
               <div className="flex h-full w-full flex-col">{children}</div>
             </div>

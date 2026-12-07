@@ -246,7 +246,7 @@ function SearchPalette({
         id={listId}
         role="listbox"
         aria-label="Results"
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white p-2"
+        className="scrollbar-below-border sm:scrollbar-above-border min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white p-2"
       >
         {results.length === 0 && (
           <p className="px-3 py-10 text-center text-sm text-neutral-500">
