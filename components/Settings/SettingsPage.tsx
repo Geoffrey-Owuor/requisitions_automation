@@ -1,18 +1,11 @@
 import Link from "next/link";
 import { type ComponentType } from "react";
-import {
-  BadgeCheck,
-  BriefcaseBusiness,
-  Building2,
-  HandCoins,
-  HardHat,
-  History,
-  Monitor,
-  UserRoundPlus,
-  UsersRound,
-  type LucideIcon,
-} from "lucide-react";
 import { SETTINGS_PAGE } from "@/lib/configAdmin";
+import {
+  SETTINGS_TAB_GROUPS,
+  settingsTabHref,
+  type SettingsTabKey,
+} from "@/lib/settingsTabs";
 import RequisitionPagesWrapper from "@/components/Dashboard/RequisitionPagesWrapper";
 import {
   ScrollingNav,
@@ -28,87 +21,26 @@ import ItSettings from "./ItSettings";
 import TravelSettings from "./TravelSettings";
 import UsersSettings from "./UsersSettings";
 
-type SettingsTab = {
-  key: string;
-  label: string;
-  Icon: LucideIcon;
-  Panel: ComponentType;
+// Each tab's panel; the tabs themselves (groups, labels, icons) are in
+// lib/settingsTabs.ts, which the search palette lists too
+const PANELS: Record<SettingsTabKey, ComponentType> = {
+  users: UsersSettings,
+  approvers: ApproversSettings,
+  departments: DepartmentsSettings,
+  travel: TravelSettings,
+  casual: CasualSettings,
+  it: ItSettings,
+  employee: EmployeeSettings,
+  advance: AdvanceSettings,
+  audit: AuditLogSettings,
 };
 
-// One tab per area whose configuration is managed here, grouped, and kept
-// in the URL (?tab=) so a tab can be linked to and survives a reload.
-const TAB_GROUPS: { label: string; tabs: SettingsTab[] }[] = [
-  {
-    label: "Access",
-    tabs: [
-      {
-        key: "users",
-        label: "Users & roles",
-        Icon: UsersRound,
-        Panel: UsersSettings,
-      },
-      {
-        key: "approvers",
-        label: "Approvers",
-        Icon: BadgeCheck,
-        Panel: ApproversSettings,
-      },
-    ],
-  },
-  {
-    label: "Requisitions",
-    tabs: [
-      {
-        key: "departments",
-        label: "Departments",
-        Icon: Building2,
-        Panel: DepartmentsSettings,
-      },
-      {
-        key: "travel",
-        label: "Travel",
-        Icon: BriefcaseBusiness,
-        Panel: TravelSettings,
-      },
-      { key: "casual", label: "Casual", Icon: HardHat, Panel: CasualSettings },
-      { key: "it", label: "IT", Icon: Monitor, Panel: ItSettings },
-      {
-        key: "employee",
-        label: "Employee",
-        Icon: UserRoundPlus,
-        Panel: EmployeeSettings,
-      },
-    ],
-  },
-  {
-    label: "Salary advance",
-    tabs: [
-      {
-        key: "advance",
-        label: "Salary advance",
-        Icon: HandCoins,
-        Panel: AdvanceSettings,
-      },
-    ],
-  },
-  {
-    label: "Audit",
-    tabs: [
-      {
-        key: "audit",
-        label: "Audit log",
-        Icon: History,
-        Panel: AuditLogSettings,
-      },
-    ],
-  },
-];
-
-const TABS = TAB_GROUPS.flatMap((group) => group.tabs);
+const TABS = SETTINGS_TAB_GROUPS.flatMap((group) => group.tabs);
 
 export default function SettingsPage({ tab }: { tab?: string }) {
   // An unknown or missing tab falls back to the first
   const activeTab = TABS.find((entry) => entry.key === tab) ?? TABS[0];
+  const Panel = PANELS[activeTab.key];
 
   return (
     <RequisitionPagesWrapper
@@ -132,7 +64,7 @@ export default function SettingsPage({ tab }: { tab?: string }) {
               activeKey={activeTab.key}
               keepContentInView
             >
-              {TAB_GROUPS.map((group, index) => (
+              {SETTINGS_TAB_GROUPS.map((group, index) => (
                 <div
                   key={group.label}
                   role="group"
@@ -152,7 +84,7 @@ export default function SettingsPage({ tab }: { tab?: string }) {
                     return (
                       <Link
                         key={key}
-                        href={`${SETTINGS_PAGE.href}?tab=${key}`}
+                        href={settingsTabHref(key)}
                         scroll={false}
                         aria-current={isActive ? "page" : undefined}
                         className={`rounded-compact inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
@@ -174,7 +106,7 @@ export default function SettingsPage({ tab }: { tab?: string }) {
       }
     >
       <div className="px-2 pt-5 pb-6">
-        <activeTab.Panel />
+        <Panel />
       </div>
     </RequisitionPagesWrapper>
   );
