@@ -187,10 +187,7 @@ function SearchPalette({
 
   // While browsing, items sit under their group's heading; while searching
   // they're one list in rank order, each tagged with its group
-  const sections = searching
-    ? [{ group: null as string | null, items: results }]
-    : groupItems(results);
-  let optionIndex = -1;
+  const sections = groupResults(results, searching);
 
   return (
     <dialog
@@ -272,9 +269,7 @@ function SearchPalette({
                 {group}
               </div>
             )}
-            {items.map((item) => {
-              optionIndex += 1;
-              const index = optionIndex;
+            {items.map(({ item, index }) => {
               const isActive = index === activeIndex;
               return (
                 <div
@@ -343,13 +338,19 @@ const Key = ({ children }: { children: React.ReactNode }) => (
   </kbd>
 );
 
-// Items by group, groups in the order they first appear
-function groupItems(items: SearchItem[]) {
-  const sections: { group: string | null; items: SearchItem[] }[] = [];
-  for (const item of items) {
-    const section = sections.find((entry) => entry.group === item.group);
-    if (section) section.items.push(item);
-    else sections.push({ group: item.group, items: [item] });
-  }
+// The results as rendered: one untitled section while searching, else one
+// per group in the order groups first appear. Each item keeps its index in
+// `results`, which the arrow keys and Enter go by.
+function groupResults(results: SearchItem[], searching: boolean) {
+  const sections: {
+    group: string | null;
+    items: { item: SearchItem; index: number }[];
+  }[] = [];
+  results.forEach((item, index) => {
+    const group = searching ? null : item.group;
+    const section = sections.find((entry) => entry.group === group);
+    if (section) section.items.push({ item, index });
+    else sections.push({ group, items: [{ item, index }] });
+  });
   return sections;
 }
