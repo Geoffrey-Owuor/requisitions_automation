@@ -9,7 +9,11 @@ import {
 import type { DashboardRequisitionType } from "@/lib/dashboardApi";
 import { getRequisitionType, newRequisitionHref } from "@/lib/dashboardTables";
 import { REPORTS_PAGE, canViewReports } from "@/lib/reports/definitions";
-import { ANALYTICS_PAGE, canViewAnalytics } from "@/lib/analytics/definitions";
+import {
+  ANALYTICS_PAGE,
+  analyticsHref,
+  getAllowedAnalytics,
+} from "@/lib/analytics/definitions";
 import { SETTINGS_PAGE, canManageSettings } from "@/lib/configAdmin";
 
 // The dashboard navigation shared by the desktop sidebar (DashboardSidebar)
@@ -118,12 +122,16 @@ export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
 
   // Analytics, report role and config-admin holders only
   const adminItems: DashboardNavItem[] = [];
-  if (canViewAnalytics(roles)) {
+  // Straight to the viewer's first dashboard: /dashboard/analytics would
+  // redirect there, and the page area stayed blank during the redirect
+  const firstAnalytics = getAllowedAnalytics(roles)[0];
+  if (firstAnalytics) {
     adminItems.push({
       key: "analytics",
-      href: ANALYTICS_PAGE.href,
+      href: analyticsHref(firstAnalytics.type),
       label: ANALYTICS_PAGE.label,
       Icon: ANALYTICS_PAGE.Icon,
+      activePath: ANALYTICS_PAGE.href,
     });
   }
   if (canViewReports(roles)) {
