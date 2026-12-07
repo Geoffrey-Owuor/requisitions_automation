@@ -5,7 +5,14 @@ import Link from "next/link";
 import HotpointMark from "./HotpointMark";
 import Brand from "./Brand";
 import UserDropdown from "./UserDropDown";
-import { Menu, X, CircleQuestionMark, ExternalLink } from "lucide-react";
+import {
+  ChevronLeft,
+  Menu,
+  Search,
+  X,
+  CircleQuestionMark,
+  ExternalLink,
+} from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useUser } from "@/context/UserContext";
 import {
@@ -16,11 +23,15 @@ import {
   isNavItemActive,
 } from "@/lib/dashboardNav";
 import { trackOpenModal } from "@/lib/modalStack";
+import { useGoBack } from "./Dashboard/BackButton";
+import { useOpenSearch } from "./Dashboard/SearchPalette";
 
 const MobileHeader = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const pathname = usePathname();
   const groups = getDashboardNavGroups(useUser().roles);
+  const goBack = useGoBack();
+  const openSearch = useOpenSearch();
 
   const closeSidebar = () => setSidebarOpen(false);
 
@@ -92,7 +103,7 @@ const MobileHeader = () => {
 
         <nav
           aria-label="Main"
-          className="layout-scrollbar app-scrollbars flex min-h-0 flex-1 flex-col gap-5 overscroll-contain p-4"
+          className="layout-scrollbar app-scrollbars scrollbar-below-border scrollbar-above-border flex min-h-0 flex-1 flex-col gap-5 overscroll-contain p-4"
         >
           <DrawerLink
             item={HOME_NAV_ITEM}
@@ -134,8 +145,8 @@ const MobileHeader = () => {
 
       {/* Top Header - Sits directly on the red-950 background */}
       <header className="custom:hidden fixed top-0 right-0 left-0 z-40 flex h-16 items-center justify-between px-4">
-        {/* Left Side: Menu Toggle + the logo (home) */}
-        <div className="flex items-center gap-2">
+        {/* Left Side: Menu Toggle, Back and the logo (home) */}
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
@@ -146,6 +157,14 @@ const MobileHeader = () => {
           >
             <Menu size={24} />
           </button>
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="Back"
+            className="rounded-control p-2.5 text-white/80 transition-all outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/80 active:scale-95"
+          >
+            <ChevronLeft size={22} />
+          </button>
           <Link
             href={HOME_NAV_ITEM.href}
             aria-label="Apps Hub home"
@@ -155,8 +174,17 @@ const MobileHeader = () => {
           </Link>
         </div>
 
-        {/* Right Side: User Dropdown and Guidelines Link */}
-        <div className="flex items-center gap-2">
+        {/* Right Side: Search, Guidelines and the user menu */}
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={openSearch}
+            aria-label="Search"
+            aria-haspopup="dialog"
+            className="rounded-control p-2.5 text-white/80 transition-all outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/80 active:scale-95"
+          >
+            <Search className="h-5 w-5" />
+          </button>
           <Link
             href={GUIDELINES_NAV_ITEM.href}
             aria-label="Guidelines (opens in a new tab)"

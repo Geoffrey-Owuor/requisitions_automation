@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronLeft, ExternalLink, LucideIcon } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { ExternalLink } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import ClientPortal from "./ClientPortal";
 import HotpointMark from "./HotpointMark";
@@ -11,7 +11,6 @@ import {
   SidebarCollapsedIcon,
   SidebarExpandedIcon,
 } from "./SidebarToggleIcons";
-import { useConfirmLeave } from "./Dashboard/UnsavedChangesGuard";
 import { useSidebarState } from "./Dashboard/SidebarState";
 import { useUser } from "@/context/UserContext";
 import {
@@ -39,15 +38,11 @@ const rowClass = (isActive: boolean, expanded: boolean) =>
 // headings and labelled rows, or collapsed to an icon rail whose labels are
 // tooltips. Its width is --spacing-dashboard-sidebar, which SidebarFrame
 // switches with it, so the page area moves over. The nav scrolls when the
-// window is too short; Guidelines, Back and the user menu stay pinned below.
+// window is too short; Guidelines and the user menu stay pinned below.
 const DashboardSidebar = () => {
   const pathname = usePathname();
-  const router = useRouter();
   const roles = useUser().roles;
   const { expanded, setExpanded } = useSidebarState();
-
-  // The browser's own Back button isn't guarded, but this one is
-  const confirmLeave = useConfirmLeave();
 
   const groups = getDashboardNavGroups(roles);
 
@@ -136,18 +131,13 @@ const DashboardSidebar = () => {
         ))}
       </nav>
 
-      {/* Pinned: Guidelines (a new tab), Back and the user menu */}
+      {/* Pinned: Guidelines (a new tab) and the user menu; Back is in the
+          page area's top bar (DashboardTopBar) */}
       <div className="mx-3 flex shrink-0 flex-col gap-1 border-t border-white/10 pt-2">
         <SidebarLink
           item={GUIDELINES_NAV_ITEM}
           isActive={false}
           expanded={expanded}
-        />
-        <SidebarButton
-          label="Back"
-          Icon={ChevronLeft}
-          expanded={expanded}
-          onClick={() => confirmLeave(() => router.back())}
         />
         <div className={`mt-1 flex ${expanded ? "" : "justify-center"}`}>
           <UserDropdown variant="sidebar" expanded={expanded} />
@@ -293,39 +283,6 @@ const SidebarLink = ({
   );
 };
 
-const SidebarButton = ({
-  label,
-  Icon,
-  expanded,
-  onClick,
-}: {
-  label: string;
-  Icon: LucideIcon;
-  expanded: boolean;
-  onClick: () => void;
-}) => {
-  const { handlers, hide, renderTooltip } = useRailTooltip(!expanded);
-
-  return (
-    <>
-      <button
-        type="button"
-        aria-label={expanded ? undefined : label}
-        {...handlers}
-        onClick={() => {
-          hide();
-          onClick();
-        }}
-        className={rowClass(false, expanded)}
-      >
-        <Icon aria-hidden="true" className="h-4.5 w-4.5 shrink-0" />
-        {expanded && <span className="flex-1 truncate">{label}</span>}
-      </button>
-      {renderTooltip(label)}
-    </>
-  );
-};
-
 // Expand / collapse. The sidebar resizes instantly, so the button jumps with
 // it; transition-none stops its hover background fading in at the new spot.
 const SidebarToggle = ({
@@ -366,7 +323,6 @@ const SidebarToggle = ({
           className="rounded-compact pointer-events-none absolute top-1/2 left-full z-10 ml-3 -translate-y-1/2 bg-neutral-900 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-lg"
         >
           {expanded ? "Collapse" : "Expand"} · Shift + S
-
           {/* Tail pointing left, as on the rail tooltips */}
           <span className="absolute top-1/2 -left-1 h-2.5 w-2.5 -translate-y-1/2 rotate-45 rounded-sm bg-neutral-900" />
         </span>

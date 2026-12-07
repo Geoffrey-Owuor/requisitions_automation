@@ -4,8 +4,7 @@ import SalaryAdvanceCards from "./SalaryAdvanceCards";
 import SalaryAdvanceTable from "./SalaryAdvanceTable";
 import EmailChangeRequestsPanel from "./EmailChangeRequestsPanel";
 import StaffDirectoryPanel from "./StaffDirectoryPanel";
-
-export type SalaryAdvanceView = "requests" | "email-changes" | "staff";
+import type { SalaryAdvanceView } from "@/lib/salaryAdvanceViews";
 
 // The HR (hr-advance) side of salary advances. The views are switched from
 // the sticky bar in DashboardAdvanceWrapper; only the active view mounts,

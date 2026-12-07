@@ -9,7 +9,11 @@ import {
 import type { DashboardRequisitionType } from "@/lib/dashboardApi";
 import { getRequisitionType, newRequisitionHref } from "@/lib/dashboardTables";
 import { REPORTS_PAGE, canViewReports } from "@/lib/reports/definitions";
-import { ANALYTICS_PAGE, canViewAnalytics } from "@/lib/analytics/definitions";
+import {
+  ANALYTICS_PAGE,
+  analyticsHref,
+  getAllowedAnalytics,
+} from "@/lib/analytics/definitions";
 import { SETTINGS_PAGE, canManageSettings } from "@/lib/configAdmin";
 
 // The dashboard navigation shared by the desktop sidebar (DashboardSidebar)
@@ -63,6 +67,20 @@ const requisitionItem = (
   };
 };
 
+// The HelpDesk and Staff Purchase pages: iframes into other internal
+// systems, which bring their own chrome, so the desktop top bar
+// (DashboardTopBar) leaves them alone
+const EMBEDDED_APP_HREFS = [
+  "/dashboard/helpdesk",
+  "/dashboard/staffproductpurchase",
+];
+
+export function isEmbeddedAppPath(pathname: string) {
+  return EMBEDDED_APP_HREFS.some(
+    (href) => pathname === href || pathname.startsWith(`${href}/`),
+  );
+}
+
 export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
   const groups: DashboardNavGroup[] = [
     {
@@ -71,13 +89,13 @@ export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
       items: [
         {
           key: "helpdesk",
-          href: "/dashboard/helpdesk",
+          href: EMBEDDED_APP_HREFS[0],
           label: "HelpDesk",
           Icon: LaptopMinimalCheck,
         },
         {
           key: "staffpurchase",
-          href: "/dashboard/staffproductpurchase",
+          href: EMBEDDED_APP_HREFS[1],
           label: "Staff Purchase",
           Icon: ShoppingBag,
         },
@@ -104,12 +122,16 @@ export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
 
   // Analytics, report role and config-admin holders only
   const adminItems: DashboardNavItem[] = [];
-  if (canViewAnalytics(roles)) {
+  // Straight to the viewer's first dashboard: /dashboard/analytics would
+  // redirect there, and the page area stayed blank during the redirect
+  const firstAnalytics = getAllowedAnalytics(roles)[0];
+  if (firstAnalytics) {
     adminItems.push({
       key: "analytics",
-      href: ANALYTICS_PAGE.href,
+      href: analyticsHref(firstAnalytics.type),
       label: ANALYTICS_PAGE.label,
       Icon: ANALYTICS_PAGE.Icon,
+      activePath: ANALYTICS_PAGE.href,
     });
   }
   if (canViewReports(roles)) {

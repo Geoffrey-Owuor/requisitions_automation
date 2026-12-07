@@ -2,6 +2,8 @@ import DashboardSidebar from "../DashboardSidebar";
 import MobileHeader from "../MobileHeader";
 import { UnsavedChangesProvider } from "./UnsavedChangesGuard";
 import { SidebarFrame } from "./SidebarState";
+import DashboardTopBar from "./DashboardTopBar";
+import { SearchPaletteProvider } from "./SearchPalette";
 
 // The page area is square; these overlays paint the frame color around a
 // quarter-circle of radius --radius-dashboard at each corner, so it still
@@ -28,25 +30,33 @@ const DashboardWrapper = ({
     // before leaving a requisition form with unsaved input
     <UnsavedChangesProvider>
       <SidebarFrame initialExpanded={sidebarExpanded}>
-        {/* Mobile header handles screens below lg */}
-        <MobileHeader />
+        {/* Search opens from the top bar, the mobile header and Ctrl/⌘+K */}
+        <SearchPaletteProvider>
+          {/* Mobile header handles screens below lg */}
+          <MobileHeader />
 
-        {/* Desktop sidebar handles lg screens */}
-        <DashboardSidebar />
+          {/* Desktop sidebar handles lg screens */}
+          <DashboardSidebar />
 
-        <div
-          id="dashboard-wrapper"
-          className="layout-scrollbar app-scrollbars custom:top-dashboard-gap custom:right-dashboard-gap custom:bottom-dashboard-gap custom:left-dashboard-sidebar fixed top-16 right-0 bottom-0 left-0 bg-white"
-        >
-          <div className="flex h-full w-full flex-col">{children}</div>
-        </div>
-        {CORNER_OVERLAYS.map((corner) => (
-          <div
-            key={corner}
-            aria-hidden="true"
-            className={`pointer-events-none fixed size-(--radius-dashboard) ${corner}`}
-          />
-        ))}
+          {/* The page area: the desktop top bar, then the page's scroller,
+            which starts below the bar's border rather than under it */}
+          <div className="custom:top-dashboard-gap custom:right-dashboard-gap custom:bottom-dashboard-gap custom:left-dashboard-sidebar fixed top-16 right-0 bottom-0 left-0 flex flex-col bg-white">
+            <DashboardTopBar />
+            <div
+              id="dashboard-wrapper"
+              className="layout-scrollbar app-scrollbars custom:scrollbar-below-border min-h-0 flex-1 bg-white"
+            >
+              <div className="flex h-full w-full flex-col">{children}</div>
+            </div>
+          </div>
+          {CORNER_OVERLAYS.map((corner) => (
+            <div
+              key={corner}
+              aria-hidden="true"
+              className={`pointer-events-none fixed size-(--radius-dashboard) ${corner}`}
+            />
+          ))}
+        </SearchPaletteProvider>
       </SidebarFrame>
     </UnsavedChangesProvider>
   );

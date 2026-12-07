@@ -19,7 +19,9 @@ export function useLastDefined<T>(value: T | null): T | null {
   return value ?? last;
 }
 
-function useModalDialog(open: boolean, focusDialog: boolean) {
+// Opens the native dialog with showModal() while `open`, and tracks it in
+// lib/modalStack.ts. Also used by the search palette, which has its own layout.
+export function useModalDialog(open: boolean, focusDialog: boolean) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
