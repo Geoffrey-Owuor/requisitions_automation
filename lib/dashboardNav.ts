@@ -63,6 +63,20 @@ const requisitionItem = (
   };
 };
 
+// The HelpDesk and Staff Purchase pages: iframes into other internal
+// systems, which bring their own chrome, so the desktop top bar
+// (DashboardTopBar) leaves them alone
+const EMBEDDED_APP_HREFS = [
+  "/dashboard/helpdesk",
+  "/dashboard/staffproductpurchase",
+];
+
+export function isEmbeddedAppPath(pathname: string) {
+  return EMBEDDED_APP_HREFS.some(
+    (href) => pathname === href || pathname.startsWith(`${href}/`),
+  );
+}
+
 export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
   const groups: DashboardNavGroup[] = [
     {
@@ -71,13 +85,13 @@ export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
       items: [
         {
           key: "helpdesk",
-          href: "/dashboard/helpdesk",
+          href: EMBEDDED_APP_HREFS[0],
           label: "HelpDesk",
           Icon: LaptopMinimalCheck,
         },
         {
           key: "staffpurchase",
-          href: "/dashboard/staffproductpurchase",
+          href: EMBEDDED_APP_HREFS[1],
           label: "Staff Purchase",
           Icon: ShoppingBag,
         },
