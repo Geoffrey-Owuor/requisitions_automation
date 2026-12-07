@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { ArrowRight, CircleCheck, RotateCcw } from "lucide-react";
+import { ArrowRight, RotateCcw } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { useDashboardSummary } from "@/hooks/useDashboardSummary";
 import {
   REQUISITION_TYPES,
-  getVisibleTables,
+  countPending,
+  getApprovalQueues,
   type DashboardTableEntry,
   type RequisitionTypeEntry,
 } from "@/lib/dashboardTables";
@@ -54,9 +55,7 @@ function ApprovalCard({
   queues: DashboardTableEntry[];
   counts?: Record<string, number>;
 }) {
-  const total = counts
-    ? queues.reduce((sum, entry) => sum + (counts[entry.key] ?? 0), 0)
-    : undefined;
+  const total = counts ? countPending(queues, counts) : undefined;
   const hasWaiting = !!total;
 
   return (
@@ -137,7 +136,6 @@ function MineCard({
 // instead of loading every table.
 const UserDashboard = () => {
   const { username, email: userEmail, roles, memberships } = useUser();
-  const firstName = username?.split(" ")[0];
 
   // --- CACHE USER FOR QUICK SIGN-IN ---
   useEffect(() => {
@@ -152,33 +150,8 @@ const UserDashboard = () => {
   const { data, isError, refetch } = useDashboardSummary();
   const counts = data?.counts;
 
-  const visibleTables = getVisibleTables({ roles, memberships });
-  const approvalTypes = REQUISITION_TYPES.map((type) => ({
-    type,
-    queues: visibleTables.filter(
-      (entry) => entry.type === type.type && entry.tab === "pending",
-    ),
-  })).filter(({ queues }) => queues.length > 0);
-
-  const totalPending = counts
-    ? approvalTypes.reduce(
-        (sum, { queues }) =>
-          sum +
-          queues.reduce(
-            (typeSum, entry) => typeSum + (counts[entry.key] ?? 0),
-            0,
-          ),
-        0,
-      )
-    : undefined;
-
-  let subtitle = "Here's an overview of your requisitions.";
-  if (approvalTypes.length > 0 && totalPending !== undefined) {
-    subtitle =
-      totalPending > 0
-        ? `${totalPending} ${totalPending === 1 ? "request is" : "requests are"} waiting for your approval.`
-        : "Nothing is waiting for your approval.";
-  }
+  // How many are waiting in total is in the top bar's approvals chip
+  const approvalTypes = getApprovalQueues({ roles, memberships });
 
   return (
     <div className="relative h-full p-2">
@@ -189,19 +162,10 @@ const UserDashboard = () => {
         <DashboardWatermark />
       </div>
 
+      {/* The sections are the page; the heading is for screen readers.
+          Outside the stack, where space-y would push the first section down */}
+      <h1 className="sr-only">Dashboard</h1>
       <div className="relative z-10 space-y-8 py-2">
-        <header>
-          <h1 className="text-xl font-semibold text-[#1e1b1b]">
-            Welcome{firstName ? `, ${firstName}` : ""}
-          </h1>
-          <p className="mt-1 flex items-center gap-1.5 text-[13px] text-[#a18080]">
-            {totalPending === 0 && approvalTypes.length > 0 && (
-              <CircleCheck className="h-4 w-4 text-emerald-500" />
-            )}
-            {subtitle}
-          </p>
-        </header>
-
         {isError && !data && (
           <div className="rounded-control flex flex-wrap items-center gap-3 border border-red-200 bg-red-50/60 px-4 py-3 text-sm text-red-700">
             <span className="flex-1">

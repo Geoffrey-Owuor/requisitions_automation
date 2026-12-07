@@ -235,6 +235,27 @@ export const DASHBOARD_TABLES: DashboardTableEntry[] = [
 export const getVisibleTables = (viewer: DashboardViewer) =>
   DASHBOARD_TABLES.filter((entry) => entry.isVisible(viewer));
 
+// The requisition types with at least one pending-approval queue the viewer
+// sees, each with those queues - the home page's "Needs your approval"
+// cards and the top bar's approvals chip
+export const getApprovalQueues = (viewer: DashboardViewer) => {
+  const visibleTables = getVisibleTables(viewer);
+  return REQUISITION_TYPES.map((type) => ({
+    type,
+    queues: visibleTables.filter(
+      (entry) => entry.type === type.type && entry.tab === "pending",
+    ),
+  })).filter(({ queues }) => queues.length > 0);
+};
+
+export type ApprovalQueues = ReturnType<typeof getApprovalQueues>;
+
+// What's waiting in some queues, from the summary's counts
+export const countPending = (
+  queues: DashboardTableEntry[],
+  counts: Record<string, number>,
+) => queues.reduce((sum, entry) => sum + (counts[entry.key] ?? 0), 0);
+
 export const getDashboardTable = (key: string) =>
   DASHBOARD_TABLES.find((entry) => entry.key === key);
 

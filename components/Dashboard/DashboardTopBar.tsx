@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { isEmbeddedAppPath } from "@/lib/dashboardNav";
 import { BackButton } from "./BackButton";
 import { useOpenSearch, useShortcutModifier } from "./SearchPalette";
+import PendingApprovalsChip from "./PendingApprovalsChip";
 
 // Desktop only (from the custom breakpoint): the bar across the top of the
 // page area, above the page's scroller, so each page's own sticky bar
@@ -12,8 +13,8 @@ import { useOpenSearch, useShortcutModifier } from "./SearchPalette";
 // HelpDesk / Staff Purchase pages, whose iframes have their own chrome.
 // 48px tall, so its middle lines up with the sidebar's 64px logo row
 // (it starts --spacing-dashboard-gap down). Opaque, no backdrop-blur.
-// Back on the left, search in the middle; the right column is kept free
-// so the search stays centred.
+// Back on the left, search in the middle, the approvals chip on the right;
+// the side columns share the rest equally so the search stays centred.
 const DashboardTopBar = () => {
   const pathname = usePathname();
   if (isEmbeddedAppPath(pathname)) return null;
@@ -24,7 +25,9 @@ const DashboardTopBar = () => {
         <BackButton />
       </div>
       <SearchTrigger />
-      <div className="flex min-w-0 items-center justify-end" />
+      <div className="flex min-w-0 items-center justify-end">
+        <PendingApprovalsChip />
+      </div>
     </div>
   );
 };
