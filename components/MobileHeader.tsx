@@ -145,7 +145,7 @@ const MobileHeader = () => {
 
       {/* Top Header - Sits directly on the red-950 background */}
       <header className="custom:hidden fixed top-0 right-0 left-0 z-40 flex h-16 items-center justify-between px-4">
-        {/* Left Side: Menu Toggle, Back and the logo (home) */}
+        {/* Left Side: Menu Toggle and the logo (home) */}
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -157,14 +157,6 @@ const MobileHeader = () => {
           >
             <Menu size={24} />
           </button>
-          <button
-            type="button"
-            onClick={goBack}
-            aria-label="Back"
-            className="rounded-control p-2.5 text-white/80 transition-all outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/80 active:scale-95"
-          >
-            <ChevronLeft size={22} />
-          </button>
           <Link
             href={HOME_NAV_ITEM.href}
             aria-label="Apps Hub home"
@@ -174,8 +166,16 @@ const MobileHeader = () => {
           </Link>
         </div>
 
-        {/* Right Side: Search, Guidelines and the user menu */}
+        {/* Right Side: Back, Search, Guidelines and the user menu */}
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="Back"
+            className="rounded-control p-2.5 text-white/80 transition-all outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/80 active:scale-95"
+          >
+            <ChevronLeft size={22} />
+          </button>
           <button
             type="button"
             onClick={openSearch}
