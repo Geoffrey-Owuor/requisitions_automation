@@ -13,7 +13,6 @@ import {
   type RequisitionTypeEntry,
 } from "@/lib/dashboardTables";
 import DashboardWatermark from "../Modules/DashboardWaterMark";
-import DashboardAlert from "./DashboardAlert";
 import DashboardQuickActions from "./DashboardQuickActions";
 
 const CARD_CLASS =
@@ -155,8 +154,6 @@ const UserDashboard = () => {
 
   return (
     <div className="relative h-full p-2">
-      {/* The dashboard alert */}
-      <DashboardAlert />
       <div className="pointer-events-none fixed inset-y-0 left-1/2 z-0 flex -translate-x-1/2 items-center justify-center overflow-hidden custom:left-[calc(var(--spacing-dashboard-sidebar)+(100vw-var(--spacing-dashboard-sidebar)-var(--spacing-dashboard-gap))/2)]">
         {/* ---------- WATERMARK LAYER ---------- */}
         <DashboardWatermark />

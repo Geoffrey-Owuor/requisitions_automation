@@ -106,7 +106,10 @@ const PendingApprovalsChip = () => {
         <span className="rounded-full bg-red-600 px-1.5 text-[11px] leading-4.5 font-semibold text-white">
           {total}
         </span>
-        awaiting approval
+        {/* The short label where the bar is narrow (an expanded sidebar
+            at 1200-1300px), so the chip stays clear of the search */}
+        <span className="@min-[60rem]:hidden">pending</span>
+        <span className="hidden @min-[60rem]:inline">awaiting approval</span>
         <ChevronDown
           aria-hidden="true"
           className={`h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-180" : ""}`}
