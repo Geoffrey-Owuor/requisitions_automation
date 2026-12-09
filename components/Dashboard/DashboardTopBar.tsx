@@ -47,6 +47,7 @@ const SearchTrigger = () => {
     <button
       type="button"
       onClick={openSearch}
+      data-search-trigger
       aria-haspopup="dialog"
       aria-keyshortcuts={`${modifier === "⌘" ? "Meta" : "Control"}+K /`}
       className="rounded-control flex h-9 w-full items-center gap-2 border border-neutral-200 bg-neutral-50 px-3 text-left text-[13px] text-neutral-500 transition-colors outline-none hover:border-neutral-300 hover:bg-white focus-visible:ring-2 focus-visible:ring-red-950/40"
