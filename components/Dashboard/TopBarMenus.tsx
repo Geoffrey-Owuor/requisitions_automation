@@ -33,10 +33,19 @@ type MenuProps = {
   tooltip?: string;
   Icon: LucideIcon;
   align: "left" | "right";
+  // The list's width class
+  width?: string;
   children: (close: () => void) => ReactNode;
 };
 
-const TopBarMenu = ({ label, tooltip, Icon, align, children }: MenuProps) => {
+const TopBarMenu = ({
+  label,
+  tooltip,
+  Icon,
+  align,
+  width = "w-72",
+  children,
+}: MenuProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -114,7 +123,7 @@ const TopBarMenu = ({ label, tooltip, Icon, align, children }: MenuProps) => {
           id={panelId}
           role="group"
           aria-label={label}
-          className={`rounded-surface absolute top-full z-50 mt-2 w-72 overflow-hidden border border-slate-200/80 bg-white shadow-2xl transition-[opacity,scale] duration-150 starting:scale-95 starting:opacity-0 ${
+          className={`rounded-surface absolute top-full z-50 mt-2 flex max-h-[calc(100dvh-4.5rem)] ${width} flex-col overflow-hidden border border-slate-200/80 bg-white shadow-2xl transition-[opacity,scale] duration-150 starting:scale-95 starting:opacity-0 ${
             align === "left"
               ? "left-0 origin-top-left"
               : "right-0 origin-top-right"
@@ -170,33 +179,38 @@ export const HelpMenu = () => {
       tooltip="Guidelines & shortcuts"
       Icon={CircleQuestionMark}
       align="right"
+      width="w-80"
     >
       {(close) => (
         <>
-          <div className={HEADING_CLASS}>Guidelines</div>
-          <ul className="p-1.5">
-            {[...appsByGroup("form"), ...appsByGroup("portal")].map((app) => (
-              <li key={app.slug}>
-                <Link
-                  href={`/guidelines/${app.slug}`}
-                  target="_blank"
-                  rel="noopener"
-                  onClick={close}
-                  className={ROW_CLASS}
-                >
-                  <app.icon aria-hidden="true" className={ROW_ICON_CLASS} />
-                  <span className="flex-1 truncate">{app.label}</span>
-                  <ExternalLink
-                    aria-hidden="true"
-                    className="h-3.5 w-3.5 shrink-0 text-neutral-300 group-hover:text-red-900"
-                  />
-                  <span className="sr-only">(opens in a new tab)</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {/* The panel stops short of the window's bottom edge: the
+              guidelines scroll and the shortcuts stay in view */}
+          <div className="small-scrollbar scrollbar-above-border min-h-0 flex-1 overflow-y-auto overscroll-contain [--scrollbar-inset:var(--radius-surface)]">
+            <div className={HEADING_CLASS}>Guidelines</div>
+            <ul className="p-1.5">
+              {[...appsByGroup("form"), ...appsByGroup("portal")].map((app) => (
+                <li key={app.slug}>
+                  <Link
+                    href={`/guidelines/${app.slug}`}
+                    target="_blank"
+                    rel="noopener"
+                    onClick={close}
+                    className={ROW_CLASS}
+                  >
+                    <app.icon aria-hidden="true" className={ROW_ICON_CLASS} />
+                    <span className="flex-1 truncate">{app.label}</span>
+                    <ExternalLink
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 shrink-0 text-neutral-300 group-hover:text-red-900"
+                    />
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
 
-          <div className="border-t border-neutral-100 bg-neutral-50 pb-3">
+          <div className="shrink-0 border-t border-neutral-100 bg-neutral-50 pb-3">
             <div className={HEADING_CLASS}>Keyboard shortcuts</div>
             <dl className="flex flex-col gap-2 px-4 pt-1">
               {shortcuts.map((shortcut) => (

@@ -22,7 +22,7 @@ const DashboardTopBar = () => {
   if (isEmbeddedAppPath(pathname)) return null;
 
   return (
-    <div className="custom:grid hidden h-12 shrink-0 grid-cols-[1fr_minmax(0,28rem)_1fr] items-center gap-3 border-b border-neutral-200 bg-white px-2">
+    <div className="custom:grid @container hidden h-12 shrink-0 grid-cols-[1fr_minmax(0,28rem)_1fr] items-center gap-3 border-b border-neutral-200 bg-white px-2">
       <div className="flex min-w-0 items-center gap-1">
         <NewRequisitionMenu />
         <BackButton />
