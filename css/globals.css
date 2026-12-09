@@ -596,6 +596,38 @@ html {
         transform: scale(0.97);
       }
     }
+
+    /* Over the desktop top bar's search trigger (SearchPalette.tsx sets the
+       position): grows down from its input row, so the bar seems to expand */
+    .modal-palette-anchored {
+      inset: var(--palette-top) auto auto var(--palette-left);
+      width: var(--palette-width);
+      max-width: none;
+      max-height: min(calc(100dvh - var(--palette-top) - 2rem), 34rem);
+      transform: none;
+      clip-path: inset(0 0 calc(100% - 3rem) 0 round var(--radius-surface));
+      transition:
+        opacity 0.15s ease,
+        clip-path 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+        overlay 0.25s allow-discrete,
+        display 0.25s allow-discrete;
+    }
+
+    /* Open, the clip reaches past the box-shadow (0 32px 64px) so it
+       isn't cut off */
+    .modal-palette-anchored[open] {
+      transform: none;
+      clip-path: inset(-3rem -5rem -7rem -5rem);
+    }
+
+    @starting-style {
+      .modal-palette-anchored[open] {
+        transform: none;
+        clip-path: inset(
+          0 0 calc(100% - 3rem) 0 round var(--radius-surface)
+        );
+      }
+    }
   }
 
   @media (width >= 40rem) {

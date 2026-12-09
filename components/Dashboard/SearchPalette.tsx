@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -25,9 +26,39 @@ import {
 // (lib/searchPalette.ts), opened from the desktop top bar, the mobile
 // header's search button, Ctrl/⌘+K anywhere, or / when not typing. A native
 // modal <dialog> (.modal-palette in css/globals.css): full screen on phones,
-// a card near the top from sm up.
+// a card near the top from sm up. While the top bar's search trigger is on
+// screen it opens over it instead (.modal-palette-anchored): as wide as the
+// trigger (at least 28rem), centred on it, top edges level and its icon
+// where the trigger's was, growing down from its input row, so it reads as
+// the bar expanding.
 
 const SearchPaletteContext = createContext<(() => void) | null>(null);
+
+type PaletteAnchor = { top: number; left: number; width: number };
+
+const ANCHORED_MIN_WIDTH = 448; // 28rem
+const VIEWPORT_MARGIN = 16;
+
+// Where the palette goes over the top bar's trigger, or null when the
+// trigger isn't displayed (phones, the embedded HelpDesk/Staff Purchase
+// pages), which keeps the palette's own position
+function measureAnchor(): PaletteAnchor | null {
+  const trigger = document.querySelector<HTMLElement>("[data-search-trigger]");
+  if (!trigger || trigger.offsetParent === null) return null;
+  const rect = trigger.getBoundingClientRect();
+  const viewport = document.documentElement.clientWidth;
+  const width = Math.min(
+    Math.max(rect.width, ANCHORED_MIN_WIDTH),
+    viewport - VIEWPORT_MARGIN * 2,
+  );
+  const centre = rect.left + rect.width / 2;
+  const left = Math.min(
+    Math.max(centre - width / 2, VIEWPORT_MARGIN),
+    viewport - VIEWPORT_MARGIN - width,
+  );
+  // Top edges level, so it starts inside the top bar like the trigger
+  return { top: rect.top, left, width };
+}
 
 // Opens the palette
 export function useOpenSearch() {
@@ -49,6 +80,21 @@ export function SearchPaletteProvider({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  // Kept after closing so the palette leaves the way it came
+  const [anchor, setAnchor] = useState<PaletteAnchor | null>(null);
+
+  const openPalette = useCallback(() => {
+    setAnchor(measureAnchor());
+    setOpen(true);
+  }, []);
+
+  // The trigger moves with the window, so follow it while open
+  useEffect(() => {
+    if (!open) return;
+    const handleResize = () => setAnchor(measureAnchor());
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [open]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -79,16 +125,20 @@ export function SearchPaletteProvider({
       // Not over another modal or the mobile drawer
       if (document.querySelector("dialog[open]")) return;
       e.preventDefault();
-      setOpen(true);
+      openPalette();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [openPalette]);
 
   return (
-    <SearchPaletteContext value={() => setOpen(true)}>
+    <SearchPaletteContext value={openPalette}>
       {children}
-      <SearchPalette open={open} onClose={() => setOpen(false)} />
+      <SearchPalette
+        open={open}
+        anchor={anchor}
+        onClose={() => setOpen(false)}
+      />
     </SearchPaletteContext>
   );
 }
@@ -105,9 +155,11 @@ const noopSubscribe = () => () => {};
 
 function SearchPalette({
   open,
+  anchor,
   onClose,
 }: {
   open: boolean;
+  anchor: PaletteAnchor | null;
   onClose: () => void;
 }) {
   const { roles, memberships } = useUser();
@@ -200,12 +252,25 @@ function SearchPalette({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="modal modal-palette app-scrollbars"
+      style={
+        anchor
+          ? ({
+              "--palette-top": `${anchor.top}px`,
+              "--palette-left": `${anchor.left}px`,
+              "--palette-width": `${anchor.width}px`,
+            } as React.CSSProperties)
+          : undefined
+      }
+      className={`modal modal-palette app-scrollbars ${anchor ? "modal-palette-anchored" : ""}`}
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-4">
+      {/* Anchored, the icon sits where the trigger's does (its 1px border
+          plus px-3) */}
+      <div
+        className={`flex shrink-0 items-center gap-2 border-b border-neutral-200 pr-4 ${anchor ? "pl-[13px]" : "pl-4"}`}
+      >
         <Search
           aria-hidden="true"
-          className="h-4.5 w-4.5 shrink-0 text-neutral-400"
+          className={`shrink-0 text-neutral-400 ${anchor ? "h-4 w-4" : "h-4.5 w-4.5"}`}
         />
         <input
           ref={inputRef}
@@ -227,7 +292,7 @@ function SearchPalette({
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          className="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-neutral-900 outline-none placeholder:text-neutral-400"
+          className={`${anchor ? "h-12" : "h-14"} min-w-0 flex-1 bg-transparent text-[15px] text-neutral-900 outline-none placeholder:text-neutral-400`}
         />
         <kbd className="rounded-compact hidden shrink-0 border border-neutral-200 px-1.5 py-0.5 font-sans text-[11px] text-neutral-500 sm:block">
           Esc
@@ -246,7 +311,7 @@ function SearchPalette({
         id={listId}
         role="listbox"
         aria-label="Results"
-        className="scrollbar-below-border sm:scrollbar-above-border min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white p-2"
+        className="small-scrollbar scrollbar-below-border sm:scrollbar-above-border min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white p-2"
       >
         {results.length === 0 && (
           <p className="px-3 py-10 text-center text-sm text-neutral-500">
