@@ -6,6 +6,7 @@ import { isEmbeddedAppPath } from "@/lib/dashboardNav";
 import { BackButton } from "./BackButton";
 import { useOpenSearch, useShortcutModifier } from "./SearchPalette";
 import PendingApprovalsChip from "./PendingApprovalsChip";
+import { HelpMenu, NewRequisitionMenu } from "./TopBarMenus";
 
 // Desktop only (from the custom breakpoint): the bar across the top of the
 // page area, above the page's scroller, so each page's own sticky bar
@@ -13,7 +14,8 @@ import PendingApprovalsChip from "./PendingApprovalsChip";
 // HelpDesk / Staff Purchase pages, whose iframes have their own chrome.
 // 48px tall, so its middle lines up with the sidebar's 64px logo row
 // (it starts --spacing-dashboard-gap down). Opaque, no backdrop-blur.
-// Back on the left, search in the middle, the approvals chip on the right;
+// New requisition and Back on the left, search in the middle, Help and
+// the approvals chip on the right;
 // the side columns share the rest equally so the search stays centred.
 const DashboardTopBar = () => {
   const pathname = usePathname();
@@ -21,11 +23,13 @@ const DashboardTopBar = () => {
 
   return (
     <div className="custom:grid hidden h-12 shrink-0 grid-cols-[1fr_minmax(0,28rem)_1fr] items-center gap-3 border-b border-neutral-200 bg-white px-2">
-      <div className="flex min-w-0 items-center">
+      <div className="flex min-w-0 items-center gap-1">
+        <NewRequisitionMenu />
         <BackButton />
       </div>
       <SearchTrigger />
-      <div className="flex min-w-0 items-center justify-end">
+      <div className="flex min-w-0 items-center justify-end gap-2">
+        <HelpMenu />
         <PendingApprovalsChip />
       </div>
     </div>
