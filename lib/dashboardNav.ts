@@ -15,6 +15,7 @@ import {
   getAllowedAnalytics,
 } from "@/lib/analytics/definitions";
 import { SETTINGS_PAGE, canManageSettings } from "@/lib/configAdmin";
+import { ITAM_PAGE, canUseItam } from "@/lib/itam";
 
 // The dashboard navigation shared by the desktop sidebar (DashboardSidebar)
 // and the mobile drawer (MobileHeader), so the two can't drift apart.
@@ -67,12 +68,13 @@ const requisitionItem = (
   };
 };
 
-// The HelpDesk and Staff Purchase pages: iframes into other internal
+// The HelpDesk, Staff Purchase and IT Assets pages: iframes into other internal
 // systems, which bring their own chrome, so the desktop top bar
 // (DashboardTopBar) leaves them alone
 const EMBEDDED_APP_HREFS = [
   "/dashboard/helpdesk",
   "/dashboard/staffproductpurchase",
+  ITAM_PAGE.href,
 ];
 
 export function isEmbeddedAppPath(pathname: string) {
@@ -105,6 +107,17 @@ export function getDashboardNavGroups(roles: string[]): DashboardNavGroup[] {
           label: "Salary Advance",
           Icon: CircleDollarSign,
         },
+        // itam role holders only (migration 048)
+        ...(canUseItam(roles)
+          ? [
+              {
+                key: "itam",
+                href: ITAM_PAGE.href,
+                label: ITAM_PAGE.label,
+                Icon: ITAM_PAGE.Icon,
+              },
+            ]
+          : []),
       ],
     },
     {

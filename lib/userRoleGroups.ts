@@ -2,6 +2,7 @@ import type { ApproverMemberships } from "@/lib/approverMemberships";
 import { ANALYTICS } from "@/lib/analytics/definitions";
 import { REPORTS } from "@/lib/reports/definitions";
 import { CONFIG_ADMIN_ROLE } from "@/lib/configAdmin";
+import { ITAM_PAGE, ITAM_ROLE } from "@/lib/itam";
 
 // What the user menu (components/UserDropDown.tsx) lists under the viewer's
 // name: their roles and approver memberships, grouped and labelled for people
@@ -21,6 +22,11 @@ const ADMIN_ROLE_LABELS: Record<string, string> = {
   [CONFIG_ADMIN_ROLE]: "Settings",
   // Literal rather than HR_ADVANCE_ROLE: lib/salaryAdvanceAccess is server-only
   "hr-advance": "Salary Advance HR",
+};
+
+// Roles that open an embedded app
+const SERVICE_ROLE_LABELS: Record<string, string> = {
+  [ITAM_ROLE]: ITAM_PAGE.label,
 };
 
 const HR_FORM_LABELS: Record<string, string> = {
@@ -61,6 +67,13 @@ export function getUserRoleGroups(
       return label;
     });
 
+  const services = Object.entries(SERVICE_ROLE_LABELS)
+    .filter(([role]) => roles.includes(role))
+    .map(([role, label]) => {
+      known.add(role);
+      return label;
+    });
+
   const reports = REPORTS.filter((report) => roles.includes(report.role)).map(
     (report) => {
       known.add(report.role);
@@ -82,6 +95,7 @@ export function getUserRoleGroups(
   const groups: UserRoleGroup[] = [
     { key: "approver", label: "Approver", items: approverItems(memberships) },
     { key: "admin", label: "Administration", items: admin },
+    { key: "services", label: "Services", items: services },
     { key: "reports", label: "Reports", items: reports },
     { key: "analytics", label: "Analytics", items: analytics },
     { key: "other", label: "Other", items: other },

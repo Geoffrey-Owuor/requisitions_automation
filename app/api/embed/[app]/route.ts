@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { getSession } from "@/lib/session";
 import { config } from "@/lib/config";
+import { getUserRoles } from "@/serverActions/GetUserRoles";
+import { ITAM_ROLE } from "@/lib/itam";
 
 // Signs the SSO hand-off for an embedded app at the moment the iframe
 // requests it, then redirects the iframe there. The dashboard embedding pages
@@ -16,6 +18,8 @@ type EmbeddedApp = {
   // Each embedded app verifies its own signing format - keep these in sync
   sign: (email: string, name: string, timestamp: string) => string;
   includeName: boolean;
+  // Only holders of this role get a hand-off; omitted, any signed-in user
+  role?: string;
 };
 
 const EMBEDDED_APPS: Record<string, EmbeddedApp> = {
@@ -33,6 +37,14 @@ const EMBEDDED_APPS: Record<string, EmbeddedApp> = {
     fallbackHost: "127.0.0.1:4000",
     sign: (email, _name, timestamp) => `${email}:${timestamp}`,
     includeName: false,
+  },
+  itam: {
+    ssoPath: "/itam/api/auth/sso",
+    fallbackHost: "127.0.0.1:3000",
+    // Same format as HelpDesk; ITAM only signs in an existing account
+    sign: (email, name, timestamp) => JSON.stringify([email, name, timestamp]),
+    includeName: true,
+    role: ITAM_ROLE,
   },
 };
 
@@ -60,6 +72,18 @@ export async function GET(
       status: 401,
       headers: noStore,
     });
+  }
+
+  // The page checks this too, but this route is directly reachable and its
+  // redirect is the sign-in itself
+  if (embeddedApp.role) {
+    const roles = await getUserRoles(session.email);
+    if (!roles.includes(embeddedApp.role)) {
+      return new NextResponse("You don't have access to this app.", {
+        status: 403,
+        headers: noStore,
+      });
+    }
   }
 
   const secret = config.secrets.ssoShared;
