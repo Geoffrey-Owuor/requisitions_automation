@@ -1,5 +1,6 @@
 import { Metadata } from "next";
-import PurchaseIframeWrapper from "@/components/Iframes/PurchaseIframeWrapper";
+import EmbeddedAppFrame from "@/components/Iframes/EmbeddedAppFrame";
+import { StaffPurchaseIcon } from "@/components/Iframes/AppIcons";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 
@@ -20,7 +21,13 @@ const page = async () => {
   // The SSO URL is signed by /api/embed/staffproductpurchase when the iframe
   // loads it, never baked into this page - back/forward navigation reuses the
   // rendered page and would replay an expired timestamp.
-  return <PurchaseIframeWrapper ssoUrl="/api/embed/staffproductpurchase" />;
+  return (
+    <EmbeddedAppFrame
+      src="/api/embed/staffproductpurchase"
+      title="Staff Product Purchase"
+      icon={<StaffPurchaseIcon />}
+    />
+  );
 };
 
 export default page;
