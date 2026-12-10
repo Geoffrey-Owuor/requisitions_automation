@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { ChevronsUpDown, LogOut } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { initialsHelper } from "@/public/assets";
-import RolePill from "./RolePill";
+import { getUserRoleGroups } from "@/lib/userRoleGroups";
 import LogoutOverlay from "./Modules/LogoutOverlay";
 
 type UserDropdownProps = {
@@ -51,8 +51,8 @@ export default function UserDropdown({
   const panelId = useId();
   const pathname = usePathname();
 
-  // roles is an array of unique strings
-  const { username, email, roles } = useUser();
+  const { username, email, roles, memberships } = useUser();
+  const roleGroups = getUserRoleGroups(roles, memberships);
   const initials = initialsHelper(username) || "NA";
 
   // Close on navigation, however it started
@@ -168,28 +168,35 @@ export default function UserDropdown({
               </div>
             </div>
 
-            {/* Their roles */}
+            {/* Their roles and approver memberships, grouped */}
             <div className="border-t border-slate-100 px-4 pt-3 pb-4">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-[10px] font-bold tracking-[0.14em] text-slate-500 uppercase">
-                  Roles
-                </span>
-                {roles.length > 0 && (
-                  <span className="rounded-full bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-600 tabular-nums">
-                    {roles.length}
-                  </span>
-                )}
-              </div>
-              {roles.length > 0 ? (
-                <ul className="small-scrollbar flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
-                  {roles.map((role) => (
-                    <li key={role}>
-                      <RolePill role={role} />
-                    </li>
+              <span className="mb-2 block text-[10px] font-bold tracking-[0.14em] text-slate-500 uppercase">
+                Roles &amp; access
+              </span>
+              {roleGroups.length > 0 ? (
+                <dl className="small-scrollbar flex max-h-56 flex-col gap-2.5 overflow-y-auto">
+                  {roleGroups.map((group) => (
+                    <div key={group.key}>
+                      <dt className="mb-1 text-[11px] font-semibold text-slate-700">
+                        {group.label}
+                      </dt>
+                      <dd>
+                        <ul className="flex flex-wrap gap-1">
+                          {group.items.map((item) => (
+                            <li
+                              key={item}
+                              className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                            >
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
                   ))}
-                </ul>
+                </dl>
               ) : (
-                <p className="text-[12px] text-slate-500">No roles assigned</p>
+                <p className="text-[12px] text-slate-500">Standard access</p>
               )}
             </div>
 
