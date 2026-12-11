@@ -20,6 +20,19 @@ const nextConfig: NextConfig = {
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),
+  // Development only: serves the IT Asset Management dev server under /itam
+  // on this origin, as nginx does in production, so its iframe and SSO
+  // hand-off (app/api/embed/[app]) work locally. Set ITAM_DEV_ORIGIN to that
+  // server's origin, e.g. http://localhost:3001 (ITAM itself must run with
+  // NEXT_PUBLIC_BASE_PATH=/itam).
+  async rewrites() {
+    const itamOrigin = process.env.ITAM_DEV_ORIGIN?.trim();
+    if (process.env.NODE_ENV !== "development" || !itamOrigin) return [];
+    return [
+      { source: "/itam", destination: `${itamOrigin}/itam` },
+      { source: "/itam/:path*", destination: `${itamOrigin}/itam/:path*` },
+    ];
+  },
   experimental: {
     turbopackFileSystemCacheForBuild: true,
   },
