@@ -12,10 +12,29 @@ const PREVIEW_STYLES = `
   td, th { border: 1px solid #e2e2e2; padding: 4px 8px; font-size: 13px; }
 `;
 
+function previewMessagePage(message: string): NextResponse {
+  return new NextResponse(`<style>${PREVIEW_STYLES}</style><p>${message}</p>`, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+
 function unsupportedPreviewPage(): NextResponse {
-  return new NextResponse(
-    `<style>${PREVIEW_STYLES}</style><p>Preview isn't available for this file type. Use the Download button to view it.</p>`,
-    { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } },
+  return previewMessagePage(
+    "Preview isn't available for this file type. Use the Download button to view it.",
+  );
+}
+
+// A file can carry a .docx/.xlsx name without being a document the parser
+// reads (a Strict Open XML workbook, a renamed .xlsb, a corrupt upload), and
+// the upload checks only the extension, so a parse failure is expected input.
+function unreadablePreviewPage(attachmentId: string, error: unknown) {
+  console.warn(
+    `Attachment ${attachmentId} couldn't be parsed for preview:`,
+    error instanceof Error ? error.message : error,
+  );
+  return previewMessagePage(
+    "This file couldn't be previewed. Use the Download button to view it.",
   );
 }
 
@@ -89,9 +108,14 @@ export async function GET(
   const fileBuffer = await readAttachmentFile(attachment.file_path);
 
   if (extension === ".docx") {
-    const { value: bodyHtml } = await mammoth.convertToHtml({
-      buffer: fileBuffer,
-    });
+    let bodyHtml: string;
+    try {
+      ({ value: bodyHtml } = await mammoth.convertToHtml({
+        buffer: fileBuffer,
+      }));
+    } catch (error) {
+      return unreadablePreviewPage(attachmentId, error);
+    }
     const html = `<style>${PREVIEW_STYLES}</style>${bodyHtml}`;
     return new NextResponse(html, {
       status: 200,
@@ -106,9 +130,13 @@ export async function GET(
   // exceljs's Buffer param type and this @types/node's Buffer generic
   // disagree structurally (a type-declaration mismatch, not a runtime one -
   // a Buffer is a Buffer), so the strict generic check is bypassed here.
-  await workbook.xlsx.load(
-    fileBuffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
-  );
+  try {
+    await workbook.xlsx.load(
+      fileBuffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
+    );
+  } catch (error) {
+    return unreadablePreviewPage(attachmentId, error);
+  }
   const worksheet = workbook.worksheets[0];
 
   if (!worksheet) {
