@@ -4,22 +4,32 @@ import { X, BadgeCheck, AlertOctagon } from "lucide-react";
 import { useEffect, useCallback, useState } from "react";
 import { AlertItem, useAlertStore } from "@/store/useAlertStore";
 
+const VISIBLE_MS = 6000;
+// Mounted later than this after firing, the alert is being remounted rather
+// than shown for the first time
+const REMOUNT_AFTER_MS = 100;
+
 const Alert = ({ alert }: { alert: AlertItem }) => {
   const dismissAlert = useAlertStore((state) => state.dismissAlert);
-  const { id, type: alertType, message: alertMessage, count } = alert;
+  const { id, type: alertType, message: alertMessage, count, firedAt } = alert;
 
   const [isClosing, setIsClosing] = useState(false);
+  // AlertLayer remounts its alerts when a modal opens or closes (e.g. a toast
+  // fired from a confirmation dialog that then closes). A remount must not
+  // replay the entry animation, which looked like the alert showing twice.
+  const [isRemount] = useState(() => Date.now() - firedAt > REMOUNT_AFTER_MS);
 
   const handleClose = useCallback(() => {
     setIsClosing(true);
     setTimeout(() => dismissAlert(id), 200); // Match this with your CSS animation duration
   }, [dismissAlert, id]);
 
-  // Auto close after 6 seconds
+  // Auto close 6 seconds after firing, counting time spent before a remount
   useEffect(() => {
-    const timer = setTimeout(handleClose, 6000);
+    const remaining = Math.max(0, firedAt + VISIBLE_MS - Date.now());
+    const timer = setTimeout(handleClose, remaining);
     return () => clearTimeout(timer);
-  }, [handleClose]);
+  }, [handleClose, firedAt]);
 
   const isSuccess = alertType === "success";
   const IconComponent = isSuccess ? BadgeCheck : AlertOctagon;
@@ -38,7 +48,7 @@ const Alert = ({ alert }: { alert: AlertItem }) => {
       className={`pointer-events-auto transition-all duration-200 ${
         isClosing
           ? "animate-slideDown opacity-0"
-          : "animate-slideUp opacity-100"
+          : `${isRemount ? "" : "animate-slideUp"} opacity-100`
       }`}
     >
       {/* Solid High-Contrast Card */}
