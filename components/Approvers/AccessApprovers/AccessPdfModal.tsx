@@ -3,6 +3,7 @@
 import { AccessMailTemplateValues as AccessPdfValues } from "@/services/AccessEmailSender";
 import { Printer } from "lucide-react";
 import StatusFormatter from "@/components/Dashboard/StatusFormatter";
+import DecisionDate from "@/components/Approvers/DecisionDate";
 import { dateFormatter } from "@/public/assets";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import AccessRequisitionPdf from "./AccessRequisitionPdf";
@@ -160,6 +161,10 @@ const AccessPdfModal = ({ pdfData }: { pdfData: AccessPdfValues }) => {
                   {pdfData.hodapprover || "—"}
                 </p>
                 <StatusFormatter status={pdfData.hodapprovalstatus} />
+                <DecisionDate
+                  status={pdfData.hodapprovalstatus}
+                  decidedAt={pdfData.hoddecidedat}
+                />
                 {pdfData.hodcomments && (
                   <p className="mt-3 text-[12px] leading-relaxed text-wrap text-[#7c5a5a]">
                     &ldquo;{pdfData.hodcomments}&rdquo;
@@ -176,6 +181,10 @@ const AccessPdfModal = ({ pdfData }: { pdfData: AccessPdfValues }) => {
                   {pdfData.securityapprover || "—"}
                 </p>
                 <StatusFormatter status={pdfData.securityapprovalstatus} />
+                <DecisionDate
+                  status={pdfData.securityapprovalstatus}
+                  decidedAt={pdfData.securitydecidedat}
+                />
                 {pdfData.securitycomments && (
                   <p className="mt-3 text-[12px] leading-relaxed text-wrap text-[#7c5a5a]">
                     &ldquo;{pdfData.securitycomments}&rdquo;

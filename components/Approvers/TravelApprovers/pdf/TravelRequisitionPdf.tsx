@@ -2,6 +2,7 @@
 
 import { Document, Page, Text, View } from "@react-pdf/renderer";
 import { createTw } from "react-pdf-tailwind";
+import { decisionDateLabel } from "@/lib/approvalDecision";
 import { EmailDataValues as TravelPdfValues } from "@/services/EmailSender";
 import { dateFormatter } from "@/public/assets";
 import {
@@ -53,6 +54,7 @@ const approvalStages = [
     emailKey: "hodemail",
     statusKey: "hodapprovalstatus",
     commentsKey: "hodcomments",
+    decidedKey: "hoddecidedat",
   },
   {
     role: "HR Approval",
@@ -60,6 +62,7 @@ const approvalStages = [
     emailKey: "hremail",
     statusKey: "hrapprovalstatus",
     commentsKey: "hrcomments",
+    decidedKey: "hrdecidedat",
   },
   {
     role: "Director Approval",
@@ -67,6 +70,7 @@ const approvalStages = [
     emailKey: "directoremail",
     statusKey: "directorapprovalstatus",
     commentsKey: "directorcomments",
+    decidedKey: "directordecidedat",
   },
 ] as const;
 
@@ -170,51 +174,46 @@ export const TravelRequisitionPdf = ({
           <PdfSectionHeading title="Estimated Costs (KES)" />
 
           {/* --- NEW: Engineering Job Allocations PDF Card --- */}
-          {!!pdfData.engineeringjobs &&
-            engineeringJobs.length > 0 && (
-              <View
-                style={tw(
-                  "mb-3 rounded-xl border border-[#f0b4b4] bg-[#fafafa] p-3",
-                )}
+          {!!pdfData.engineeringjobs && engineeringJobs.length > 0 && (
+            <View
+              style={tw(
+                "mb-3 rounded-xl border border-[#f0b4b4] bg-[#fafafa] p-3",
+              )}
+            >
+              <Text
+                style={tw("mb-2 text-[9px] font-bold text-[#e11d48] uppercase")}
               >
-                <Text
-                  style={tw(
-                    "mb-2 text-[9px] font-bold text-[#e11d48] uppercase",
-                  )}
-                >
-                  Engineering Job Allocations
-                </Text>
+                Engineering Job Allocations
+              </Text>
 
-                {engineeringJobs.map((job, idx) => (
-                  <View
-                    key={idx}
-                    style={tw("flex flex-row justify-between pb-1.5 mb-1.5")}
-                  >
-                    <Text style={tw("text-[10px] text-[#7c5a5a]")}>
-                      {job.title}
-                    </Text>
-                    <Text
-                      style={tw("text-[10px] font-semibold text-[#1e1b1b]")}
-                    >
-                      {formatCost(job.amount)}
-                    </Text>
-                  </View>
-                ))}
-
+              {engineeringJobs.map((job, idx) => (
                 <View
-                  style={tw(
-                    "flex flex-row border-t border-[#f0b4b4] justify-between pt-3 mt-3",
-                  )}
+                  key={idx}
+                  style={tw("flex flex-row justify-between pb-1.5 mb-1.5")}
                 >
-                  <Text style={tw("text-[10px] text-[#1e1b1b] font-semibold")}>
-                    Allocations Subtotal
+                  <Text style={tw("text-[10px] text-[#7c5a5a]")}>
+                    {job.title}
                   </Text>
-                  <Text style={tw("text-[12px] font-bold text-[#be123c]")}>
-                    {formatCost(totalEngineeringCost)}
+                  <Text style={tw("text-[10px] font-semibold text-[#1e1b1b]")}>
+                    {formatCost(job.amount)}
                   </Text>
                 </View>
+              ))}
+
+              <View
+                style={tw(
+                  "flex flex-row border-t border-[#f0b4b4] justify-between pt-3 mt-3",
+                )}
+              >
+                <Text style={tw("text-[10px] text-[#1e1b1b] font-semibold")}>
+                  Allocations Subtotal
+                </Text>
+                <Text style={tw("text-[12px] font-bold text-[#be123c]")}>
+                  {formatCost(totalEngineeringCost)}
+                </Text>
               </View>
-            )}
+            </View>
+          )}
 
           {/* Regular Budget Summary */}
           <View
@@ -269,7 +268,14 @@ export const TravelRequisitionPdf = ({
           <PdfSectionHeading title="Approval Chain" />
           <View style={tw("flex flex-row flex-wrap gap-3")}>
             {visibleStages.map(
-              ({ role, approverKey, emailKey, statusKey, commentsKey }) => (
+              ({
+                role,
+                approverKey,
+                emailKey,
+                statusKey,
+                commentsKey,
+                decidedKey,
+              }) => (
                 <View
                   key={role}
                   style={tw(
@@ -297,6 +303,17 @@ export const TravelRequisitionPdf = ({
                   <Text style={tw("text-[9px] font-bold uppercase")}>
                     {pdfData[statusKey] || "Pending"}
                   </Text>
+                  {decisionDateLabel(
+                    pdfData[statusKey],
+                    pdfData[decidedKey],
+                  ) && (
+                    <Text style={tw("mt-0.5 text-[8px] text-[#a18080]")}>
+                      {decisionDateLabel(
+                        pdfData[statusKey],
+                        pdfData[decidedKey],
+                      )}
+                    </Text>
+                  )}
 
                   {pdfData[commentsKey] && (
                     <Text
@@ -333,9 +350,7 @@ export const TravelRequisitionPdf = ({
                 </Text>
                 {amendment.previousapprovaltier !==
                   amendment.newapprovaltier && (
-                  <Text
-                    style={tw("text-[8px] leading-relaxed text-[#7c5a5a]")}
-                  >
+                  <Text style={tw("text-[8px] leading-relaxed text-[#7c5a5a]")}>
                     Approval Tier: {amendment.previousapprovaltier} to{" "}
                     {amendment.newapprovaltier}
                   </Text>

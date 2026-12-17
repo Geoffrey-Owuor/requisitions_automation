@@ -2,6 +2,7 @@
 
 import { Document, Page, Text, View } from "@react-pdf/renderer";
 import { createTw } from "react-pdf-tailwind";
+import { decisionDateLabel } from "@/lib/approvalDecision";
 import { ITMailTemplateValues as ITPdfValues } from "@/services/ITEmailSender";
 import { dateFormatter } from "@/public/assets";
 
@@ -158,6 +159,17 @@ const ITRequisitionPdf = ({ pdfData }: { pdfData: ITPdfValues }) => {
               <Text style={tw("text-[9px] font-bold uppercase")}>
                 {pdfData.hodapprovalstatus || "Pending"}
               </Text>
+              {decisionDateLabel(
+                pdfData.hodapprovalstatus,
+                pdfData.hoddecidedat,
+              ) && (
+                <Text style={tw("mt-0.5 text-[8px] text-[#a18080]")}>
+                  {decisionDateLabel(
+                    pdfData.hodapprovalstatus,
+                    pdfData.hoddecidedat,
+                  )}
+                </Text>
+              )}
               {pdfData.hodcomments && (
                 <Text
                   style={tw("mt-1.5 text-[9px] leading-relaxed text-[#7c5a5a]")}
@@ -188,6 +200,17 @@ const ITRequisitionPdf = ({ pdfData }: { pdfData: ITPdfValues }) => {
               <Text style={tw("text-[9px] font-bold uppercase")}>
                 {pdfData.itapprovalstatus || "Pending"}
               </Text>
+              {decisionDateLabel(
+                pdfData.itapprovalstatus,
+                pdfData.itdecidedat,
+              ) && (
+                <Text style={tw("mt-0.5 text-[8px] text-[#a18080]")}>
+                  {decisionDateLabel(
+                    pdfData.itapprovalstatus,
+                    pdfData.itdecidedat,
+                  )}
+                </Text>
+              )}
               {pdfData.itcomments && (
                 <Text
                   style={tw("mt-1.5 text-[9px] leading-relaxed text-[#7c5a5a]")}
