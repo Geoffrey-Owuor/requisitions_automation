@@ -9,7 +9,13 @@ export interface SalaryAdvanceCounts {
   declined: number;
   oneoff: number;
   continuous: number;
-  pendingExport: number;
+  // What the next scheduled export sends: rows never exported (unexported)
+  // plus active continuous requests already exported, which every export
+  // repeats as a standing deduction reminder (standing). The two never
+  // overlap, so they add up to nextExport.
+  nextExport: number;
+  unexported: number;
+  standing: number;
   altered: number;
   increasePending: number;
 }
@@ -21,7 +27,9 @@ const EMPTY_COUNTS: SalaryAdvanceCounts = {
   declined: 0,
   oneoff: 0,
   continuous: 0,
-  pendingExport: 0,
+  nextExport: 0,
+  unexported: 0,
+  standing: 0,
   altered: 0,
   increasePending: 0,
 };
@@ -42,7 +50,15 @@ export async function GetSalaryAdvanceCounts(): Promise<SalaryAdvanceCounts> {
           WHERE (exported = false AND hr_reviewed_at IS NULL)
              OR (LOWER(request_type) = 'continuous' AND LOWER(approval_status) != 'declined'
                  AND ended_at IS NULL)
-        ) as pending_export,
+        ) as next_export,
+        COUNT(*) FILTER (
+          WHERE exported = false AND hr_reviewed_at IS NULL
+        ) as unexported,
+        COUNT(*) FILTER (
+          WHERE NOT (exported = false AND hr_reviewed_at IS NULL)
+            AND LOWER(request_type) = 'continuous' AND LOWER(approval_status) != 'declined'
+            AND ended_at IS NULL
+        ) as standing,
         COUNT(*) FILTER (
           WHERE EXISTS (
             SELECT 1 FROM salary_advance_alterations p
@@ -70,7 +86,9 @@ export async function GetSalaryAdvanceCounts(): Promise<SalaryAdvanceCounts> {
       declined: Number(row.declined) || 0,
       oneoff: Number(row.oneoff) || 0,
       continuous: Number(row.continuous) || 0,
-      pendingExport: Number(row.pending_export) || 0,
+      nextExport: Number(row.next_export) || 0,
+      unexported: Number(row.unexported) || 0,
+      standing: Number(row.standing) || 0,
       altered: Number(row.altered) || 0,
       increasePending: Number(row.increase_pending) || 0,
     };
