@@ -1,6 +1,7 @@
 import { dateFormatter } from "@/public/assets";
 import { ITDataProps, ITMailTemplateValues } from "@/services/ITEmailSender";
 import { config } from "@/lib/config";
+import { decisionDateHtml } from "@/utils/templates/DecisionDateHtml";
 
 interface ITRequisitionProps extends Omit<ITDataProps, "to"> {
   emailData: ITMailTemplateValues;
@@ -107,11 +108,11 @@ export function ITRequisitionTemplate({
           <table width="100%" style="border-collapse: separate; border-spacing: 0 0; margin-bottom: 24px;">
             <tr>
               <td width="49%" style="vertical-align: top; padding-right: 8px;">
-                ${itStatusCard("Head of Department", emailData.hodapprovalstatus, emailData.hodapprover, emailData.hodcomments)}
+                ${itStatusCard("Head of Department", emailData.hodapprovalstatus, emailData.hodapprover, emailData.hodcomments, emailData.hoddecidedat)}
               </td>
               <td width="2%"></td>
               <td width="49%" style="vertical-align: top;">
-                ${itStatusCard("IT Department", emailData.itapprovalstatus, emailData.itapprover, emailData.itcomments)}
+                ${itStatusCard("IT Department", emailData.itapprovalstatus, emailData.itapprover, emailData.itcomments, emailData.itdecidedat)}
               </td>
             </tr>
           </table>
@@ -160,6 +161,7 @@ function itStatusCard(
   status: string,
   name: string,
   comments: string,
+  decidedAt: string | null,
 ) {
   const lower = (status || "").toLowerCase();
 
@@ -182,6 +184,7 @@ function itStatusCard(
       <p style="margin: 0 0 2px; font-size: 10px; font-weight: 800; color: #5a3a3a; text-transform: uppercase; letter-spacing: 1px;">${title}</p>
       <p style="margin: 0 0 8px; font-size: 13px; color: #1a0f0f; font-weight: 600;">${name || "Awaiting Assignment"}</p>
       <span style="padding: 3px 9px; border-radius: 8px; font-size: 10px; font-weight: 800; color: ${color}; background-color: ${bg}; border: ${border}; text-transform: uppercase; display: inline-block;">${status || "Pending"}</span>
+      ${decisionDateHtml(status, decidedAt)}
       <p style="margin: 8px 0 0; font-size: 12px; color: #5a3a3a; font-style: italic; background-color: #ffffff; padding: 6px 10px; border-radius: 8px; border: 1px dashed #eee;">"${comments || "N/A"}"</p>
     </div>
   `;

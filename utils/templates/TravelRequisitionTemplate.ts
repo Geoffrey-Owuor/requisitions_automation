@@ -9,6 +9,7 @@ import {
   travelAmendmentFieldLabel,
 } from "@/lib/travelAmendment";
 import { escapeHtml } from "@/utils/escapeHtml";
+import { decisionDateHtml } from "@/utils/templates/DecisionDateHtml";
 
 interface TravelRequisitionProps extends Omit<EmailDataProps, "to"> {
   emailData: EmailDataValues;
@@ -129,9 +130,9 @@ export function TravelRequisitionTemplate({
 
           <p style="font-size: 11px; font-weight: 700; color: #a31d1d; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px;">Approval Workflow</p>
           <div style="border-radius: 16px; border: 1px solid #f0e6e6; overflow: hidden;">
-             ${statusCard("Head of Department", emailData.hodapprovalstatus, emailData.hodapprover, emailData.hodemail, emailData.hodcomments)}
-             ${statusCard("Human Resources", emailData.hrapprovalstatus, emailData.hrapprover, emailData.hremail, emailData.hrcomments)}
-             ${emailData.approvaltier === "Tier 3" ? statusCard("Executive Director", emailData.directorapprovalstatus, emailData.directorapprover, emailData.directoremail, emailData.directorcomments, true) : ""}
+             ${statusCard("Head of Department", emailData.hodapprovalstatus, emailData.hodapprover, emailData.hodemail, emailData.hodcomments, emailData.hoddecidedat)}
+             ${statusCard("Human Resources", emailData.hrapprovalstatus, emailData.hrapprover, emailData.hremail, emailData.hrcomments, emailData.hrdecidedat)}
+             ${emailData.approvaltier === "Tier 3" ? statusCard("Executive Director", emailData.directorapprovalstatus, emailData.directorapprover, emailData.directoremail, emailData.directorcomments, emailData.directordecidedat, true) : ""}
           </div>
 
           ${getAmendmentHistoryEmailHtml(emailData.amendments)}
@@ -179,6 +180,7 @@ function statusCard(
   name: string,
   email: string,
   comments: string,
+  decidedAt: string | null,
   isLast = false,
 ) {
   const lower = (status || "").toLowerCase();
@@ -206,9 +208,10 @@ function statusCard(
             <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${name || "Awaiting Assignment"}</p>
             <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${email || "Awaiting Assignment"}</p>
           </td>
-          <td style="text-align: right;">
+          <td style="text-align: right; vertical-align: top;">
            
             <span style="padding: 4px 10px; border-radius: 8px; font-size: 10px; font-weight: 800; color: ${color}; background-color: ${bg}; border: ${border}; text-transform: uppercase;">${status || "Pending"}</span>
+            ${decisionDateHtml(status, decidedAt, "right")}
           </td>
         </tr>
       </table>
