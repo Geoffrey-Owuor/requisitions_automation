@@ -28,14 +28,20 @@ function FieldDiff({
   previous: string | number | null;
   next: string | number | null;
 }) {
-  if (previous === next || previous == null) return null;
+  if (previous === next || (previous == null && next == null)) return null;
 
+  // A removed section has no new value and an added one no previous value:
+  // show the side that exists (the section's heading says which it was)
   return (
     <div className="flex items-center justify-between gap-3 text-[12px]">
       <span className="text-[#7c5a5a]">{label}</span>
       <span className="flex items-center gap-1.5">
-        <span className="text-[#a18080] line-through">{String(previous)}</span>
-        <ChangedValuePill>{String(next)}</ChangedValuePill>
+        {previous != null && (
+          <span className="text-[#a18080] line-through">
+            {String(previous)}
+          </span>
+        )}
+        {next != null && <ChangedValuePill>{String(next)}</ChangedValuePill>}
       </span>
     </div>
   );
