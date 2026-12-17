@@ -5,6 +5,7 @@ import {
 } from "@/services/CasualEmailSender";
 import { dateFormatter } from "@/public/assets";
 import { config } from "@/lib/config";
+import { escapeHtml } from "@/utils/escapeHtml";
 import { decisionDateHtml } from "@/utils/templates/DecisionDateHtml";
 
 interface CasualRequisitionProps extends Omit<CasualEmailDataProps, "to"> {
@@ -61,7 +62,7 @@ export function CasualRequisitionTemplate({
                  </div>`
                 : `<div style="background-color: #fff3cd; border: 1px solid #856404; border-radius: 12px; padding: 16px; margin-bottom: 24px;">
                    <p style="margin: 0 0 10px; font-size: 12px; font-weight: 800; color: #856404; text-transform: uppercase; letter-spacing: 1px;">Amended &mdash; Version ${emailData.amendmentcount + 1}</p>
-                   ${emailData.amendments.map((a) => `<p style="margin: 0 0 4px; font-size: 12px; color: #6d5602;">#${a.amendmentnumber} by ${a.amendedbyname} (${dateFormatter(a.createdat)}): "${a.amendmentreason}"</p>`).join("")}
+                   ${emailData.amendments.map((a) => `<p style="margin: 0 0 4px; font-size: 12px; color: #6d5602;">#${a.amendmentnumber} by ${escapeHtml(a.amendedbyname)} (${dateFormatter(a.createdat)}): "${escapeHtml(a.amendmentreason)}"</p>`).join("")}
                  </div>`
               : ""
           }
@@ -144,7 +145,7 @@ function modernRow(label: string, value: string) {
   return `
     <tr>
       <td style="padding: 10px 0; font-size: 12px; color: #5a3a3a; width: 35%; border-bottom: 1px solid #f7f0f0;">${label}</td>
-      <td style="padding: 10px 0; font-size: 13px; color: #1a0f0f; font-weight: 500; border-bottom: 1px solid #f7f0f0; overflow-wrap: break-word; white-space: pre-wrap;">${value || "—"}</td>
+      <td style="padding: 10px 0; font-size: 13px; color: #1a0f0f; font-weight: 500; border-bottom: 1px solid #f7f0f0; overflow-wrap: break-word; white-space: pre-wrap;">${escapeHtml(String(value || "—"))}</td>
     </tr>`;
 }
 
@@ -157,7 +158,7 @@ function sectionCard(section: CasualSectionValues) {
 
   return `
     <div style="background-color: #ffffff; border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; border: 1px solid #f0e6e6;">
-      <p style="margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #1a0f0f;">${section.sectionname}</p>
+      <p style="margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #1a0f0f;">${escapeHtml(section.sectionname)}</p>
       <table width="100%" style="border-collapse: collapse;">
         ${modernRow("Engagement Period", `${formattedPeriodFrom} - ${formattedPeriodTo} (${section.engagementdays} day(s))`)}
         ${modernRow("Number of Casuals", String(section.numberofcasuals))}
@@ -210,8 +211,8 @@ function statusCard(
         <tr>
           <td>
             <p style="margin: 0; font-size: 10px; font-weight: 800; color: #5a3a3a; text-transform: uppercase;">${title}</p>
-            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${name || "Awaiting Assignment"}</p>
-            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${email || "Awaiting Assignment"}</p>
+            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${escapeHtml(name || "Awaiting Assignment")}</p>
+            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${escapeHtml(email || "Awaiting Assignment")}</p>
           </td>
           <td style="text-align: right; vertical-align: top;">
             <span style="padding: 4px 10px; border-radius: 8px; font-size: 10px; font-weight: 800; color: ${color}; background-color: ${bg}; border: ${border}; text-transform: uppercase;">${status || "Pending"}</span>
@@ -219,7 +220,7 @@ function statusCard(
           </td>
         </tr>
       </table>
-      ${comments ? `<p style="margin: 8px 0 0; font-size: 12px; color: #5a3a3a; font-style: italic; background-color: #ffffff; padding: 8px; border-radius: 8px; border: 1px dashed #eee;">"${comments}"</p>` : ""}
+      ${comments ? `<p style="margin: 8px 0 0; font-size: 12px; color: #5a3a3a; font-style: italic; background-color: #ffffff; padding: 8px; border-radius: 8px; border: 1px dashed #eee;">"${escapeHtml(comments)}"</p>` : ""}
     </div>
   `;
 }

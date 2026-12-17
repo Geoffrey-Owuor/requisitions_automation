@@ -167,7 +167,7 @@ function modernRow(label: string, value: string) {
   return `
     <tr>
       <td style="padding: 10px 0; font-size: 12px; color: #5a3a3a; width: 35%; border-bottom: 1px solid #f7f0f0;">${label}</td>
-      <td style="padding: 10px 0; font-size: 13px; color: #1a0f0f; font-weight: 500; border-bottom: 1px solid #f7f0f0;">${value || "—"}</td>
+      <td style="padding: 10px 0; font-size: 13px; color: #1a0f0f; font-weight: 500; border-bottom: 1px solid #f7f0f0;">${escapeHtml(String(value || "—"))}</td>
     </tr>`;
 }
 
@@ -205,8 +205,8 @@ function statusCard(
         <tr>
           <td>
             <p style="margin: 0; font-size: 10px; font-weight: 800; color: #5a3a3a; text-transform: uppercase;">${title}</p>
-            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${name || "Awaiting Assignment"}</p>
-            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${email || "Awaiting Assignment"}</p>
+            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${escapeHtml(name || "Awaiting Assignment")}</p>
+            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${escapeHtml(email || "Awaiting Assignment")}</p>
           </td>
           <td style="text-align: right; vertical-align: top;">
            
@@ -215,7 +215,7 @@ function statusCard(
           </td>
         </tr>
       </table>
-      ${comments ? `<p style="margin: 8px 0 0; font-size: 12px; color: #5a3a3a; font-style: italic; background-color: #ffffff; padding: 8px; border-radius: 8px; border: 1px dashed #eee;">"${comments}"</p>` : ""}
+      ${comments ? `<p style="margin: 8px 0 0; font-size: 12px; color: #5a3a3a; font-style: italic; background-color: #ffffff; padding: 8px; border-radius: 8px; border: 1px dashed #eee;">"${escapeHtml(comments)}"</p>` : ""}
     </div>
   `;
 }
@@ -309,7 +309,7 @@ function getEngineeringJobsEmailHtml(
     .map(
       (job) => `
       <tr>
-        <td style="padding-bottom: 12px; font-size: 12px; color: #7c5a5a;">${job.title}</td>
+        <td style="padding-bottom: 12px; font-size: 12px; color: #7c5a5a;">${escapeHtml(job.title)}</td>
         <td style="padding-bottom: 12px; font-size: 12px; color: #1e1b1b; text-align: right; font-weight: 600;">KES ${Number(job.amount).toLocaleString()}</td>
       </tr>
     `,
