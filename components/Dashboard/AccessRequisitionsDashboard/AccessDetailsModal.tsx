@@ -6,7 +6,6 @@ import {
   UserRound,
   Hash,
   ArrowUpRight,
-  Workflow,
   LockKeyhole,
   ShieldUser,
   LucideIcon,
@@ -14,7 +13,7 @@ import {
   Mail,
 } from "lucide-react";
 import { QueryResultRow } from "pg";
-import StatusFormatter from "../StatusFormatter";
+import ApprovalChainList from "@/components/Dashboard/ApprovalChainList";
 import { dateFormatter } from "@/public/assets";
 import { useQuery } from "@tanstack/react-query";
 import { Modal, ModalActionSkeleton, modalActionClass } from "../../Modal";
@@ -160,26 +159,22 @@ export const AccessDetailsModal = ({
 
         {/* Approvals Section */}
         <div className="col-span-full mt-6">
-          <div className="mb-4 flex items-center gap-1 text-sm font-semibold text-slate-800">
-            <Workflow size={16} />
-            Approval Chain
-          </div>
-          <div className="space-y-3">
-            {[
-              { label: "HOD", status: data.hod_approver_status },
-              { label: "Security", status: data.security_approver_status },
-            ].map((step, idx) => (
-              <div
-                key={idx}
-                className="rounded-control flex items-center justify-between bg-neutral-50 p-3"
-              >
-                <span className="text-sm text-[#1e1b1b]">
-                  {step.label} Status
-                </span>
-                <StatusFormatter status={step.status} />
-              </div>
-            ))}
-          </div>
+          <ApprovalChainList
+            steps={[
+              {
+                label: "HOD",
+                approver: data.hod_approver_name,
+                status: data.hod_approver_status,
+                decidedAt: data.hod_decided_at,
+              },
+              {
+                label: "Security",
+                approver: data.security_approver_name,
+                status: data.security_approver_status,
+                decidedAt: data.security_decided_at,
+              },
+            ]}
+          />
         </div>
       </div>
     </Modal>

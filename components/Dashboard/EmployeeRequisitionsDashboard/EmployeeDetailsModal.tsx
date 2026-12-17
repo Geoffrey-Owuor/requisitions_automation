@@ -2,7 +2,6 @@
 import {
   Users,
   ArrowUpRight,
-  Workflow,
   UserRoundPlus,
   ShieldUser,
   Briefcase,
@@ -10,7 +9,7 @@ import {
 } from "lucide-react";
 import { QueryResultRow } from "pg";
 import { useQuery } from "@tanstack/react-query";
-import StatusFormatter from "../StatusFormatter";
+import ApprovalChainList from "@/components/Dashboard/ApprovalChainList";
 import { dateFormatter, formatJobGrade } from "@/public/assets";
 import {
   EMPLOYEE_STAGE_SHORT_LABELS,
@@ -110,7 +109,9 @@ export const EmployeeDetailsModal = ({
     data.employee_retail_director_approval_status,
   ).map((stage) => ({
     label: EMPLOYEE_STAGE_SHORT_LABELS[stage],
+    approver: data[`employee_${stage}_approver`],
     status: data[`employee_${stage}_approval_status`],
+    decidedAt: data[`employee_${stage}_decided_at`],
   }));
 
   return (
@@ -275,23 +276,7 @@ export const EmployeeDetailsModal = ({
 
       {/* Approvals Section */}
       <div className="mt-6">
-        <div className="mb-4 flex items-center gap-1 text-sm font-semibold text-slate-800">
-          <Workflow size={16} />
-          Approval Chain
-        </div>
-        <div className="space-y-3">
-          {approvalChain.map((step, idx) => (
-            <div
-              key={idx}
-              className="rounded-control flex items-center justify-between bg-neutral-50 p-3"
-            >
-              <span className="text-sm text-[#1e1b1b]">
-                {step.label} Status
-              </span>
-              <StatusFormatter status={step.status} />
-            </div>
-          ))}
-        </div>
+        <ApprovalChainList steps={approvalChain} />
       </div>
     </Modal>
   );

@@ -3,14 +3,13 @@ import {
   MapPin,
   Users,
   ArrowUpRight,
-  Workflow,
   HardHat,
   ShieldUser,
   Pencil,
 } from "lucide-react";
 import { QueryResultRow } from "pg";
 import { useQuery } from "@tanstack/react-query";
-import StatusFormatter from "../StatusFormatter";
+import ApprovalChainList from "@/components/Dashboard/ApprovalChainList";
 import { dateFormatter, isCasualAmendableHrStatus } from "@/public/assets";
 import Link from "next/link";
 import { useUser } from "@/context/UserContext";
@@ -220,26 +219,22 @@ export const CasualDetailsModal = ({
 
       {/* Approvals Section */}
       <div className="mt-6">
-        <div className="mb-4 flex items-center gap-1 text-sm font-semibold text-slate-800">
-          <Workflow size={16} />
-          Approval Chain
-        </div>
-        <div className="space-y-3">
-          {[
-            { label: "HOD", status: data.casual_hod_approval_status },
-            { label: "HR", status: data.casual_hr_approval_status },
-          ].map((step, idx) => (
-            <div
-              key={idx}
-              className="rounded-control flex items-center justify-between bg-neutral-50 p-3"
-            >
-              <span className="text-sm text-[#1e1b1b]">
-                {step.label} Status
-              </span>
-              <StatusFormatter status={step.status} />
-            </div>
-          ))}
-        </div>
+        <ApprovalChainList
+          steps={[
+            {
+              label: "HOD",
+              approver: data.casual_hod_approver,
+              status: data.casual_hod_approval_status,
+              decidedAt: data.casual_hod_decided_at,
+            },
+            {
+              label: "HR",
+              approver: data.casual_hr_approver,
+              status: data.casual_hr_approval_status,
+              decidedAt: data.casual_hr_decided_at,
+            },
+          ]}
+        />
       </div>
 
       {/* Amendment History */}

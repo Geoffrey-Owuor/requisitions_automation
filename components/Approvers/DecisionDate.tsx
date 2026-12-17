@@ -7,15 +7,18 @@ import { decisionDateLabel } from "@/lib/approvalDecision";
 const DecisionDate = ({
   status,
   decidedAt,
-  className = "mt-1.5",
+  className = "mt-1.5 text-[#a18080]",
+  as: Tag = "p",
 }: {
   status: string | null | undefined;
   decidedAt: string | null | undefined;
   className?: string;
+  // "span" inside phrasing content, such as a <span> wrapper
+  as?: "p" | "span";
 }) => {
   const label = decisionDateLabel(status, decidedAt);
   if (!label) return null;
-  return <p className={`text-[11px] text-[#a18080] ${className}`}>{label}</p>;
+  return <Tag className={`block text-[11px] ${className}`}>{label}</Tag>;
 };
 
 export default DecisionDate;

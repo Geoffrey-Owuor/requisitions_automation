@@ -2,6 +2,7 @@ import "server-only";
 // Served by app/api/dashboard/tables/[type]/route.ts rather than as a server
 // action — see that route for why.
 import { query } from "@/lib/db";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 import { getSession } from "@/lib/session";
 import { getApproverMemberships } from "@/serverActions/GetApproverMemberships";
 import { hodHistoryScopeSql, hodPendingScopeSql } from "@/lib/hodAssignment";
@@ -42,7 +43,9 @@ export const IT_TABLE_COLUMNS = `request_id, request_created_at, submitter_email
     employee_name, employee_department, employee_staff_number, replacement_new,
     requirements, other_requirements, requisition_date, date_joining, hod_approver_name,
     hod_approver_status, hod_approver_comments, hod_approval_date, it_approver_name,
-    it_approver_status, it_approver_comments, it_approval_date, completion_status`;
+    it_approver_status, it_approver_comments, it_approval_date, completion_status,
+    ${decidedAtSql("hod_approval_date")} AS hod_decided_at,
+    ${decidedAtSql("it_approval_date")} AS it_decided_at`;
 
 export const getITRequisitionData = async ({
   dataFlag,

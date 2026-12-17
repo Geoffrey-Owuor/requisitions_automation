@@ -2,6 +2,7 @@ import "server-only";
 // Served by app/api/dashboard/tables/[type]/route.ts rather than as a server
 // action — see that route for why.
 import { query } from "@/lib/db";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 import { getSession } from "@/lib/session";
 import { hodHistoryScopeSql, hodPendingScopeSql } from "@/lib/hodAssignment";
 import {
@@ -114,6 +115,8 @@ export const getAccessRequisitionData = async ({
         employee_status, issuance_date, access_locations, access_requirements,
         hod_approver_name, hod_approver_status, hod_approver_comments,
         security_approver_name, security_approver_status, security_approver_comments,
+        ${decidedAtSql("hod_approval_date")} AS hod_decided_at,
+        ${decidedAtSql("security_approval_date")} AS security_decided_at,
         COUNT(*) OVER() AS total_count
         FROM access_requisitions
         ${whereClause}

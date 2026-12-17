@@ -2,6 +2,7 @@ import "server-only";
 // Served by app/api/dashboard/tables/[type]/route.ts rather than as a server
 // action — see that route for why.
 import { query } from "@/lib/db";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 import { getSession } from "@/lib/session";
 import { hodHistoryScopeSql, hodPendingScopeSql } from "@/lib/hodAssignment";
 import {
@@ -35,6 +36,8 @@ export const CASUAL_TABLE_COLUMNS = `c.request_id, c.request_created_at, c.submi
         c.employee_department,
         c.casual_hod_approval_status, c.casual_hr_approval_status,
         c.casual_hod_approver, c.casual_hr_approver,
+        ${decidedAtSql("c.casual_hod_approval_date")} AS casual_hod_decided_at,
+        ${decidedAtSql("c.casual_hr_approval_date")} AS casual_hr_decided_at,
         c.amendment_count, c.last_amended_at,
         agg.section_count, agg.section_names, agg.section_name_list,
         agg.total_casuals,

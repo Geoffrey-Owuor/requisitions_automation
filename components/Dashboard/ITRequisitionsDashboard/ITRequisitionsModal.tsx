@@ -11,6 +11,7 @@ import {
   ShieldUser,
 } from "lucide-react";
 import StatusFormatter from "../StatusFormatter";
+import DecisionDate from "@/components/Approvers/DecisionDate";
 import { dateFormatter } from "@/public/assets";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -234,11 +235,17 @@ export function ITRequisitionModal({
           <Field label="Approver" value={data.hod_approver_name} />
           <Field
             label="Status"
-            value={<StatusFormatter status={data.hod_approver_status} />}
-          />
-          <Field
-            label="Approval Date"
-            value={dateFormatter(data.hod_approval_date)}
+            value={
+              <>
+                <StatusFormatter status={data.hod_approver_status} />
+                <DecisionDate
+                  status={data.hod_approver_status}
+                  decidedAt={data.hod_decided_at}
+                  className="mt-1.5 text-gray-500"
+                  as="span"
+                />
+              </>
+            }
           />
           {data.hod_approver_comments && (
             <Field label="Comments" value={data.hod_approver_comments} />
@@ -253,11 +260,17 @@ export function ITRequisitionModal({
           <Field label="Approver" value={data.it_approver_name} />
           <Field
             label="Status"
-            value={<StatusFormatter status={data.it_approver_status} />}
-          />
-          <Field
-            label="Approval Date"
-            value={dateFormatter(data.it_approval_date)}
+            value={
+              <>
+                <StatusFormatter status={data.it_approver_status} />
+                <DecisionDate
+                  status={data.it_approver_status}
+                  decidedAt={data.it_decided_at}
+                  className="mt-1.5 text-gray-500"
+                  as="span"
+                />
+              </>
+            }
           />
           {data.it_approver_comments && (
             <Field label="Comments" value={data.it_approver_comments} />
