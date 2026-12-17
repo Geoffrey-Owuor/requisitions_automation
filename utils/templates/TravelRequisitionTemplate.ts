@@ -9,6 +9,7 @@ import {
   travelAmendmentFieldLabel,
 } from "@/lib/travelAmendment";
 import { escapeHtml } from "@/utils/escapeHtml";
+import { decisionDateHtml } from "@/utils/templates/DecisionDateHtml";
 
 interface TravelRequisitionProps extends Omit<EmailDataProps, "to"> {
   emailData: EmailDataValues;
@@ -129,9 +130,9 @@ export function TravelRequisitionTemplate({
 
           <p style="font-size: 11px; font-weight: 700; color: #a31d1d; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px;">Approval Workflow</p>
           <div style="border-radius: 16px; border: 1px solid #f0e6e6; overflow: hidden;">
-             ${statusCard("Head of Department", emailData.hodapprovalstatus, emailData.hodapprover, emailData.hodemail, emailData.hodcomments)}
-             ${statusCard("Human Resources", emailData.hrapprovalstatus, emailData.hrapprover, emailData.hremail, emailData.hrcomments)}
-             ${emailData.approvaltier === "Tier 3" ? statusCard("Executive Director", emailData.directorapprovalstatus, emailData.directorapprover, emailData.directoremail, emailData.directorcomments, true) : ""}
+             ${statusCard("Head of Department", emailData.hodapprovalstatus, emailData.hodapprover, emailData.hodemail, emailData.hodcomments, emailData.hoddecidedat)}
+             ${statusCard("Human Resources", emailData.hrapprovalstatus, emailData.hrapprover, emailData.hremail, emailData.hrcomments, emailData.hrdecidedat)}
+             ${emailData.approvaltier === "Tier 3" ? statusCard("Executive Director", emailData.directorapprovalstatus, emailData.directorapprover, emailData.directoremail, emailData.directorcomments, emailData.directordecidedat, true) : ""}
           </div>
 
           ${getAmendmentHistoryEmailHtml(emailData.amendments)}
@@ -166,7 +167,7 @@ function modernRow(label: string, value: string) {
   return `
     <tr>
       <td style="padding: 10px 0; font-size: 12px; color: #5a3a3a; width: 35%; border-bottom: 1px solid #f7f0f0;">${label}</td>
-      <td style="padding: 10px 0; font-size: 13px; color: #1a0f0f; font-weight: 500; border-bottom: 1px solid #f7f0f0;">${value || "—"}</td>
+      <td style="padding: 10px 0; font-size: 13px; color: #1a0f0f; font-weight: 500; border-bottom: 1px solid #f7f0f0;">${escapeHtml(String(value || "—"))}</td>
     </tr>`;
 }
 
@@ -179,6 +180,7 @@ function statusCard(
   name: string,
   email: string,
   comments: string,
+  decidedAt: string | null,
   isLast = false,
 ) {
   const lower = (status || "").toLowerCase();
@@ -203,16 +205,17 @@ function statusCard(
         <tr>
           <td>
             <p style="margin: 0; font-size: 10px; font-weight: 800; color: #5a3a3a; text-transform: uppercase;">${title}</p>
-            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${name || "Awaiting Assignment"}</p>
-            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${email || "Awaiting Assignment"}</p>
+            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${escapeHtml(name || "Awaiting Assignment")}</p>
+            <p style="margin: 2px 0 0; font-size: 13px; color: #1a0f0f; font-weight: 600;">${escapeHtml(email || "Awaiting Assignment")}</p>
           </td>
-          <td style="text-align: right;">
+          <td style="text-align: right; vertical-align: top;">
            
             <span style="padding: 4px 10px; border-radius: 8px; font-size: 10px; font-weight: 800; color: ${color}; background-color: ${bg}; border: ${border}; text-transform: uppercase;">${status || "Pending"}</span>
+            ${decisionDateHtml(status, decidedAt, "right")}
           </td>
         </tr>
       </table>
-      ${comments ? `<p style="margin: 8px 0 0; font-size: 12px; color: #5a3a3a; font-style: italic; background-color: #ffffff; padding: 8px; border-radius: 8px; border: 1px dashed #eee;">"${comments}"</p>` : ""}
+      ${comments ? `<p style="margin: 8px 0 0; font-size: 12px; color: #5a3a3a; font-style: italic; background-color: #ffffff; padding: 8px; border-radius: 8px; border: 1px dashed #eee;">"${escapeHtml(comments)}"</p>` : ""}
     </div>
   `;
 }
@@ -306,7 +309,7 @@ function getEngineeringJobsEmailHtml(
     .map(
       (job) => `
       <tr>
-        <td style="padding-bottom: 12px; font-size: 12px; color: #7c5a5a;">${job.title}</td>
+        <td style="padding-bottom: 12px; font-size: 12px; color: #7c5a5a;">${escapeHtml(job.title)}</td>
         <td style="padding-bottom: 12px; font-size: 12px; color: #1e1b1b; text-align: right; font-weight: 600;">KES ${Number(job.amount).toLocaleString()}</td>
       </tr>
     `,

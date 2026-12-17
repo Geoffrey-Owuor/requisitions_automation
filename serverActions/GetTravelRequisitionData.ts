@@ -2,6 +2,7 @@ import "server-only";
 // Served by app/api/dashboard/tables/[type]/route.ts rather than as a server
 // action — see that route for why.
 import { query } from "@/lib/db";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 import { getSession } from "@/lib/session";
 import { hodHistoryScopeSql, hodPendingScopeSql } from "@/lib/hodAssignment";
 import { getApproverMemberships } from "@/serverActions/GetApproverMemberships";
@@ -46,6 +47,10 @@ export const TRAVEL_TABLE_COLUMNS = `request_id, request_created_at,
         travel_mode, travel_total_cost,
         travel_cost_center,
         travel_hod_approval_status, travel_hr_approval_status, travel_director_approval_status,
+        travel_hod_approver, travel_hr_approver, travel_director_approver,
+        ${decidedAtSql("travel_hod_approval_date")} AS travel_hod_decided_at,
+        ${decidedAtSql("travel_hr_approval_date")} AS travel_hr_decided_at,
+        ${decidedAtSql("travel_director_approval_date")} AS travel_director_decided_at,
         travel_approval_tier, travel_hr_pushback_count,
         amendment_count, last_amended_at,
         -- Departure-date window shared by HR push-back and amendments

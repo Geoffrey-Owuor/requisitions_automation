@@ -8,6 +8,8 @@ import {
   ACCESS_LOCATIONS_LABEL,
   ACCESS_REQUIREMENTS_LABEL,
 } from "@/lib/accessRequisition";
+import { escapeHtml } from "@/utils/escapeHtml";
+import { decisionDateHtml } from "@/utils/templates/DecisionDateHtml";
 
 interface AccessRequisitionProps extends Omit<AccessDataProps, "to"> {
   emailData: AccessMailTemplateValues;
@@ -68,7 +70,7 @@ export function AccessRequisitionTemplate({
                 <td style="font-size: 11px; color: #a31d1d; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; text-align: right;">Date Submitted</td>
               </tr>
               <tr>
-                <td style="font-size: 14px; color: #3b0a0a; font-weight: 600; padding-top: 2px; vertical-align: top;">${emailData.submittername || "—"}<br /><span style="font-size: 12px; color: #5a3a3a; font-weight: 400;">${emailData.submitteremail || ""}</span></td>
+                <td style="font-size: 14px; color: #3b0a0a; font-weight: 600; padding-top: 2px; vertical-align: top;">${escapeHtml(emailData.submittername || "—")}<br /><span style="font-size: 12px; color: #5a3a3a; font-weight: 400;">${escapeHtml(emailData.submitteremail || "")}</span></td>
                 <td style="font-size: 14px; color: #3b0a0a; font-weight: 600; padding-top: 2px; text-align: right; vertical-align: top;">${formattedDateSubmitted}</td>
               </tr>
             </table>
@@ -93,11 +95,11 @@ export function AccessRequisitionTemplate({
             <table width="100%">
               <tr>
                 <td style="padding-bottom: 12px; font-size: 12px; color: #94a3b8; vertical-align: top;">${ACCESS_REQUIREMENTS_LABEL}</td>
-                <td style="padding-bottom: 12px; font-size: 12px; color: #ffffff; text-align: right; font-weight: 600; overflow-wrap: break-word; white-space: pre-wrap;">${emailData.requirements || "—"}</td>
+                <td style="padding-bottom: 12px; font-size: 12px; color: #ffffff; text-align: right; font-weight: 600; overflow-wrap: break-word; white-space: pre-wrap;">${escapeHtml(emailData.requirements || "—")}</td>
               </tr>
               <tr>
                 <td style="padding-bottom: 12px; font-size: 12px; color: #94a3b8; vertical-align: top;">${ACCESS_LOCATIONS_LABEL}</td>
-                <td style="padding-bottom: 12px; font-size: 12px; color: #ffffff; text-align: right; font-weight: 600; overflow-wrap: break-word; white-space: pre-wrap;">${emailData.locations || "—"}</td>
+                <td style="padding-bottom: 12px; font-size: 12px; color: #ffffff; text-align: right; font-weight: 600; overflow-wrap: break-word; white-space: pre-wrap;">${escapeHtml(emailData.locations || "—")}</td>
               </tr>
               
             </table>
@@ -110,11 +112,11 @@ export function AccessRequisitionTemplate({
           <table width="100%" style="border-collapse: separate; border-spacing: 0 0; margin-bottom: 24px;">
             <tr>
               <td width="49%" style="vertical-align: top; padding-right: 8px;">
-                ${accessStatusCard("Head of Department", emailData.hodapprovalstatus, emailData.hodapprover, emailData.hodcomments)}
+                ${accessStatusCard("Head of Department", emailData.hodapprovalstatus, emailData.hodapprover, emailData.hodcomments, emailData.hoddecidedat)}
               </td>
               <td width="2%"></td>
               <td width="49%" style="vertical-align: top;">
-                ${accessStatusCard("Security Department", emailData.securityapprovalstatus, emailData.securityapprover, emailData.securitycomments)}
+                ${accessStatusCard("Security Department", emailData.securityapprovalstatus, emailData.securityapprover, emailData.securitycomments, emailData.securitydecidedat)}
               </td>
             </tr>
           </table>
@@ -147,7 +149,7 @@ function accessRow(label: string, value: string) {
   return `
     <tr>
       <td style="padding: 10px 0; font-size: 12px; color: #5a3a3a; width: 40%; border-bottom: 1px solid #f7f0f0;">${label}</td>
-      <td style="padding: 10px 0; font-size: 13px; color: #1a0f0f; font-weight: 500; border-bottom: 1px solid #f7f0f0;">${value || "—"}</td>
+      <td style="padding: 10px 0; font-size: 13px; color: #1a0f0f; font-weight: 500; border-bottom: 1px solid #f7f0f0;">${escapeHtml(String(value || "—"))}</td>
     </tr>`;
 }
 
@@ -156,6 +158,7 @@ function accessStatusCard(
   status: string,
   name: string,
   comments: string,
+  decidedAt: string | null,
 ) {
   const lower = (status || "").toLowerCase();
 
@@ -176,9 +179,10 @@ function accessStatusCard(
   return `
     <div style="border-radius: 12px; border: 1px solid #f0e6e6; padding: 14px 16px; background-color: #ffffff;">
       <p style="margin: 0 0 2px; font-size: 10px; font-weight: 800; color: #5a3a3a; text-transform: uppercase; letter-spacing: 1px;">${title}</p>
-      <p style="margin: 0 0 8px; font-size: 13px; color: #1a0f0f; font-weight: 600;">${name || "Awaiting Assignment"}</p>
+      <p style="margin: 0 0 8px; font-size: 13px; color: #1a0f0f; font-weight: 600;">${escapeHtml(name || "Awaiting Assignment")}</p>
       <span style="padding: 3px 9px; border-radius: 8px; font-size: 10px; font-weight: 800; color: ${color}; background-color: ${bg}; border: ${border}; text-transform: uppercase; display: inline-block;">${status || "Pending"}</span>
-      <p style="margin: 8px 0 0; font-size: 12px; color: #5a3a3a; font-style: italic; background-color: #ffffff; padding: 6px 10px; border-radius: 8px; border: 1px dashed #eee;">"${comments || "N/A"}"</p>
+      ${decisionDateHtml(status, decidedAt)}
+      <p style="margin: 8px 0 0; font-size: 12px; color: #5a3a3a; font-style: italic; background-color: #ffffff; padding: 6px 10px; border-radius: 8px; border: 1px dashed #eee;">"${escapeHtml(comments || "N/A")}"</p>
     </div>
   `;
 }

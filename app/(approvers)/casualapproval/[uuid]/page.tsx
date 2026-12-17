@@ -4,6 +4,7 @@ import { query } from "@/lib/db";
 import { isUuid } from "@/lib/uuid";
 import CasualApprovalModal from "@/components/Approvers/CasualApprovers/CasualApprovalModal";
 import { PreviousApproval } from "@/components/Approvers/PreviousApprovalsSection";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 import {
   casualAmendmentsQuery,
   CasualAmendmentValues,
@@ -98,7 +99,8 @@ const ApprovalPageContent = async ({
         casual_${stage}_approver AS approver_name,
         request_created_at, submitter_name, submitter_email, employee_department,
         amendment_count,
-        casual_hod_approver, casual_hod_approval_status, casual_hod_comments
+        casual_hod_approver, casual_hod_approval_status, casual_hod_comments,
+        ${decidedAtSql("casual_hod_approval_date")} AS casual_hod_decided_at
         FROM casual_requisitions
         WHERE request_id = $1
       `;
@@ -158,6 +160,7 @@ const ApprovalPageContent = async ({
             approverName: requestData.casual_hod_approver,
             status: requestData.casual_hod_approval_status,
             comments: requestData.casual_hod_comments,
+            decidedAt: requestData.casual_hod_decided_at,
           },
         ]
       : [];

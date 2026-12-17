@@ -2,6 +2,7 @@
 
 import { Document, Page, Text, View } from "@react-pdf/renderer";
 import { createTw } from "react-pdf-tailwind";
+import { decisionDateLabel } from "@/lib/approvalDecision";
 import { AccessMailTemplateValues as AccessPdfValues } from "@/services/AccessEmailSender";
 import { dateFormatter } from "@/public/assets";
 import {
@@ -164,6 +165,17 @@ const AccessRequisitionPdf = ({ pdfData }: { pdfData: AccessPdfValues }) => {
               <Text style={tw("text-[9px] font-bold uppercase")}>
                 {pdfData.hodapprovalstatus || "Pending"}
               </Text>
+              {decisionDateLabel(
+                pdfData.hodapprovalstatus,
+                pdfData.hoddecidedat,
+              ) && (
+                <Text style={tw("mt-0.5 text-[8px] text-[#a18080]")}>
+                  {decisionDateLabel(
+                    pdfData.hodapprovalstatus,
+                    pdfData.hoddecidedat,
+                  )}
+                </Text>
+              )}
               {pdfData.hodcomments && (
                 <Text
                   style={tw("mt-1.5 text-[9px] leading-relaxed text-[#7c5a5a]")}
@@ -194,6 +206,17 @@ const AccessRequisitionPdf = ({ pdfData }: { pdfData: AccessPdfValues }) => {
               <Text style={tw("text-[9px] font-bold uppercase")}>
                 {pdfData.securityapprovalstatus || "Pending"}
               </Text>
+              {decisionDateLabel(
+                pdfData.securityapprovalstatus,
+                pdfData.securitydecidedat,
+              ) && (
+                <Text style={tw("mt-0.5 text-[8px] text-[#a18080]")}>
+                  {decisionDateLabel(
+                    pdfData.securityapprovalstatus,
+                    pdfData.securitydecidedat,
+                  )}
+                </Text>
+              )}
               {pdfData.securitycomments && (
                 <Text
                   style={tw("mt-1.5 text-[9px] leading-relaxed text-[#7c5a5a]")}

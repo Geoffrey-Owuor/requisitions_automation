@@ -2,6 +2,7 @@
 import { EmailDataValues as TravelPdfValues } from "@/services/EmailSender";
 import { Printer } from "lucide-react";
 import StatusFormatter from "@/components/Dashboard/StatusFormatter";
+import DecisionDate from "@/components/Approvers/DecisionDate";
 import { dateFormatter } from "@/public/assets";
 import EngineeringJobSummaryCard from "./EngineeringJobSummaryCard";
 import TravelPushbackHistory from "./TravelPushbackHistory";
@@ -35,6 +36,7 @@ const approvalStages = [
     emailKey: "hodemail" as const,
     statusKey: "hodapprovalstatus" as const,
     commentsKey: "hodcomments" as const,
+    decidedKey: "hoddecidedat" as const,
   },
   {
     role: "HR Approval",
@@ -42,6 +44,7 @@ const approvalStages = [
     emailKey: "hremail" as const,
     statusKey: "hrapprovalstatus" as const,
     commentsKey: "hrcomments" as const,
+    decidedKey: "hrdecidedat" as const,
   },
   {
     role: "Director Approval",
@@ -49,6 +52,7 @@ const approvalStages = [
     emailKey: "directoremail" as const,
     statusKey: "directorapprovalstatus" as const,
     commentsKey: "directorcomments" as const,
+    decidedKey: "directordecidedat" as const,
   },
 ];
 
@@ -233,7 +237,14 @@ const RequisitionPdfModal = ({ pdfData }: { pdfData: TravelPdfValues }) => {
             <SectionHeading title="Approval Chain" />
             <div className="grid grid-cols-3 gap-4 max-sm:grid-cols-1">
               {visibleStages.map(
-                ({ role, approverKey, emailKey, statusKey, commentsKey }) => (
+                ({
+                  role,
+                  approverKey,
+                  emailKey,
+                  statusKey,
+                  commentsKey,
+                  decidedKey,
+                }) => (
                   <div
                     key={role}
                     className="rounded-surface border border-[rgba(240,180,180,0.4)] bg-white/60 px-5 py-5"
@@ -248,6 +259,10 @@ const RequisitionPdfModal = ({ pdfData }: { pdfData: TravelPdfValues }) => {
                       {pdfData[emailKey] || "—"}
                     </p>
                     <StatusFormatter status={pdfData[statusKey]} />
+                    <DecisionDate
+                      status={pdfData[statusKey]}
+                      decidedAt={pdfData[decidedKey]}
+                    />
                     {pdfData[commentsKey] && (
                       <p className="mt-3 text-[12px] leading-relaxed text-wrap text-[#7c5a5a]">
                         &ldquo;{pdfData[commentsKey]}&rdquo;

@@ -8,14 +8,13 @@ import {
   LucideIcon,
   UserRound,
   ArrowUpRight,
-  Workflow,
   BriefcaseBusiness,
   ShieldUser,
   Undo2,
   Pencil,
 } from "lucide-react";
 import { QueryResultRow } from "pg";
-import StatusFormatter from "./StatusFormatter";
+import ApprovalChainList from "@/components/Dashboard/ApprovalChainList";
 import { dateFormatter } from "@/public/assets";
 import Link from "next/link";
 import { useUser } from "@/context/UserContext";
@@ -235,39 +234,28 @@ export const TravelDetailsModal = ({
 
         {/* Approvals Section */}
         <div className="col-span-full mt-6">
-          <div className="mb-4 flex items-center gap-1 text-sm font-semibold text-slate-800">
-            <Workflow size={16} />
-            Approval Chain
-          </div>
-          <div className="space-y-3">
-            {[
+          <ApprovalChainList
+            steps={[
               {
                 label: "HOD",
+                approver: data.travel_hod_approver,
                 status: data.travel_hod_approval_status,
-                comment: data.travel_hod_comments,
+                decidedAt: data.travel_hod_decided_at,
               },
               {
                 label: "HR",
+                approver: data.travel_hr_approver,
                 status: data.travel_hr_approval_status,
-                comment: data.travel_hr_comments,
+                decidedAt: data.travel_hr_decided_at,
               },
               {
                 label: "Director",
+                approver: data.travel_director_approver,
                 status: data.travel_director_approval_status,
-                comment: data.travel_director_comments,
+                decidedAt: data.travel_director_decided_at,
               },
-            ].map((step, idx) => (
-              <div
-                key={idx}
-                className="rounded-control flex items-center justify-between bg-neutral-50 p-3"
-              >
-                <span className="text-sm text-[#1e1b1b]">
-                  {step.label} Status
-                </span>
-                <StatusFormatter status={step.status} />
-              </div>
-            ))}
-          </div>
+            ]}
+          />
         </div>
 
         {amendments.length > 0 && (

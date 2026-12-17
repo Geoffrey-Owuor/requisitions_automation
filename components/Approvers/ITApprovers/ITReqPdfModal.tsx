@@ -3,6 +3,7 @@
 import { ITMailTemplateValues as ITPdfValues } from "@/services/ITEmailSender";
 import { Printer } from "lucide-react";
 import StatusFormatter from "@/components/Dashboard/StatusFormatter";
+import DecisionDate from "@/components/Approvers/DecisionDate";
 import { dateFormatter } from "@/public/assets";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import ITRequisitionPdf from "./pdf/ITRequisitionPdf";
@@ -154,6 +155,10 @@ const ITReqPdfModal = ({ pdfData }: { pdfData: ITPdfValues }) => {
                   {pdfData.hodapprover || "—"}
                 </p>
                 <StatusFormatter status={pdfData.hodapprovalstatus} />
+                <DecisionDate
+                  status={pdfData.hodapprovalstatus}
+                  decidedAt={pdfData.hoddecidedat}
+                />
                 {pdfData.hodcomments && (
                   <p className="mt-3 text-[12px] leading-relaxed text-wrap text-[#7c5a5a]">
                     &ldquo;{pdfData.hodcomments}&rdquo;
@@ -170,6 +175,10 @@ const ITReqPdfModal = ({ pdfData }: { pdfData: ITPdfValues }) => {
                   {pdfData.itapprover || "—"}
                 </p>
                 <StatusFormatter status={pdfData.itapprovalstatus} />
+                <DecisionDate
+                  status={pdfData.itapprovalstatus}
+                  decidedAt={pdfData.itdecidedat}
+                />
                 {pdfData.itcomments && (
                   <p className="mt-3 text-[12px] leading-relaxed text-wrap text-[#7c5a5a]">
                     &ldquo;{pdfData.itcomments}&rdquo;

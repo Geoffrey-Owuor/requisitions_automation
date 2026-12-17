@@ -1,5 +1,6 @@
 import { Document, Page, Text, View } from "@react-pdf/renderer";
 import { createTw } from "react-pdf-tailwind";
+import { decisionDateLabel } from "@/lib/approvalDecision";
 import {
   CasualEmailDataValues as CasualPdfValues,
   CasualSectionValues,
@@ -49,6 +50,7 @@ const approvalStages = [
     emailKey: "hodemail",
     statusKey: "hodapprovalstatus",
     commentsKey: "hodcomments",
+    decidedKey: "hoddecidedat",
   },
   {
     role: "HR Approval",
@@ -56,6 +58,7 @@ const approvalStages = [
     emailKey: "hremail",
     statusKey: "hrapprovalstatus",
     commentsKey: "hrcomments",
+    decidedKey: "hrdecidedat",
   },
 ] as const;
 
@@ -257,7 +260,14 @@ export const CasualRequisitionPdf = ({
             <PdfSectionHeading title="Approval Chain" />
             <View style={tw("flex flex-row flex-wrap gap-3")}>
               {approvalStages.map(
-                ({ role, approverKey, emailKey, statusKey, commentsKey }) => (
+                ({
+                  role,
+                  approverKey,
+                  emailKey,
+                  statusKey,
+                  commentsKey,
+                  decidedKey,
+                }) => (
                   <View
                     key={role}
                     style={tw(
@@ -285,6 +295,17 @@ export const CasualRequisitionPdf = ({
                     <Text style={tw("text-[9px] font-bold uppercase")}>
                       {pdfData[statusKey] || "Pending"}
                     </Text>
+                    {decisionDateLabel(
+                      pdfData[statusKey],
+                      pdfData[decidedKey],
+                    ) && (
+                      <Text style={tw("mt-0.5 text-[8px] text-[#a18080]")}>
+                        {decisionDateLabel(
+                          pdfData[statusKey],
+                          pdfData[decidedKey],
+                        )}
+                      </Text>
+                    )}
 
                     {pdfData[commentsKey] && (
                       <Text

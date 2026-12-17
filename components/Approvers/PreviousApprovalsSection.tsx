@@ -1,11 +1,14 @@
 import { History } from "lucide-react";
 import { initialsHelper } from "@/public/assets";
+import { decisionDateLabel } from "@/lib/approvalDecision";
 
 export interface PreviousApproval {
   label: string;
   approverName: string;
   status: string;
   comments: string;
+  // Nairobi text from decidedAtSql, null until the stage is decided
+  decidedAt?: string | null;
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -61,6 +64,10 @@ const PreviousApprovalsSection = ({
       <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
         {approvals.map((approval) => {
           const styles = statusStyles(approval.status);
+          const decided = decisionDateLabel(
+            approval.status,
+            approval.decidedAt,
+          );
           return (
             <div
               key={approval.label}
@@ -80,11 +87,18 @@ const PreviousApprovalsSection = ({
                     </p>
                   </div>
                 </div>
-                <span
-                  className={`rounded-compact shrink-0 border px-2.5 py-1 text-[10px] font-semibold uppercase ${styles.color} ${styles.bg} ${styles.border}`}
-                >
-                  {approval.status || "Pending"}
-                </span>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span
+                    className={`rounded-compact border px-2.5 py-1 text-[10px] font-semibold uppercase ${styles.color} ${styles.bg} ${styles.border}`}
+                  >
+                    {approval.status || "Pending"}
+                  </span>
+                  {decided && (
+                    <p className="max-w-36 text-right text-[11px] leading-snug text-[#a18080]">
+                      {decided}
+                    </p>
+                  )}
+                </div>
               </div>
               <p className="rounded-control border border-dashed border-[rgba(240,180,180,0.5)] bg-white/60 px-3 py-2 text-[12px] leading-relaxed text-[#7c5a5a] italic">
                 &quot;{approval.comments || "No comments"}&quot;

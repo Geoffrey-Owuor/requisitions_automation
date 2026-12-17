@@ -2,6 +2,7 @@ import "server-only";
 // Served by app/api/dashboard/tables/[type]/route.ts rather than as a server
 // action — see that route for why.
 import { query } from "@/lib/db";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 import { getSession } from "@/lib/session";
 import { hodHistoryScopeSql, hodPendingScopeSql } from "@/lib/hodAssignment";
 import {
@@ -58,6 +59,10 @@ export const EMPLOYEE_TABLE_COLUMNS = `e.request_id, e.request_created_at, e.sub
         e.employee_retail_director_approval_status, e.employee_retail_director_approver,
         e.employee_director_approval_status, e.employee_director_approver,
         e.employee_hr_approval_status, e.employee_hr_approver,
+        ${decidedAtSql("e.employee_hod_approval_date")} AS employee_hod_decided_at,
+        ${decidedAtSql("e.employee_retail_director_approval_date")} AS employee_retail_director_decided_at,
+        ${decidedAtSql("e.employee_director_approval_date")} AS employee_director_decided_at,
+        ${decidedAtSql("e.employee_hr_approval_date")} AS employee_hr_decided_at,
         e.hr_before_director, e.amendment_count, e.last_amended_at,
         e.imported_at IS NOT NULL AS imported, e.legacy_reference,
         agg.total_positions, agg.total_headcount`;

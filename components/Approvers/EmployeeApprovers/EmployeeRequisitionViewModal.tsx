@@ -2,6 +2,7 @@
 
 import { EmployeeEmailDataValues } from "@/services/EmployeeEmailSender";
 import StatusFormatter from "@/components/Dashboard/StatusFormatter";
+import DecisionDate from "@/components/Approvers/DecisionDate";
 import { dateFormatter, formatJobGrade } from "@/public/assets";
 import AttachmentTypeGroups from "./AttachmentTypeGroups";
 import EmployeeAmendmentHistory from "./EmployeeAmendmentHistory";
@@ -32,6 +33,7 @@ const APPROVAL_STAGES = {
     emailKey: "hodemail",
     statusKey: "hodapprovalstatus",
     commentsKey: "hodcomments",
+    decidedKey: "hoddecidedat",
   },
   retail_director: {
     role: "Retail Director Approval",
@@ -39,6 +41,7 @@ const APPROVAL_STAGES = {
     emailKey: "retaildirectoremail",
     statusKey: "retaildirectorapprovalstatus",
     commentsKey: "retaildirectorcomments",
+    decidedKey: "retaildirectordecidedat",
   },
   hr: {
     role: "HR Approval",
@@ -46,6 +49,7 @@ const APPROVAL_STAGES = {
     emailKey: "hremail",
     statusKey: "hrapprovalstatus",
     commentsKey: "hrcomments",
+    decidedKey: "hrdecidedat",
   },
   director: {
     role: "CEO Approval",
@@ -53,6 +57,7 @@ const APPROVAL_STAGES = {
     emailKey: "directoremail",
     statusKey: "directorapprovalstatus",
     commentsKey: "directorcomments",
+    decidedKey: "directordecidedat",
   },
 } as const;
 
@@ -211,7 +216,14 @@ const EmployeeRequisitionViewModal = ({
               )
                 .map((stage) => APPROVAL_STAGES[stage])
                 .map(
-                  ({ role, approverKey, emailKey, statusKey, commentsKey }) => (
+                  ({
+                    role,
+                    approverKey,
+                    emailKey,
+                    statusKey,
+                    commentsKey,
+                    decidedKey,
+                  }) => (
                     <div
                       key={role}
                       className="rounded-surface border border-[rgba(240,180,180,0.4)] bg-white/60 px-5 py-5"
@@ -226,6 +238,10 @@ const EmployeeRequisitionViewModal = ({
                         {viewData[emailKey] || "—"}
                       </p>
                       <StatusFormatter status={viewData[statusKey]} />
+                      <DecisionDate
+                        status={viewData[statusKey]}
+                        decidedAt={viewData[decidedKey]}
+                      />
                       {viewData[commentsKey] && (
                         <p className="mt-3 text-[12px] leading-relaxed text-wrap text-[#7c5a5a]">
                           &ldquo;{viewData[commentsKey]}&rdquo;

@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { sendEmail } from "./EmailService";
 import { ITRequisitionTemplate } from "@/utils/templates/ITRequisitionTemplate";
 import { config } from "@/lib/config";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 
 export interface ITMailTemplateValues {
   datesubmitted: string;
@@ -21,6 +22,9 @@ export interface ITMailTemplateValues {
   itapprover: string;
   itapprovalstatus: string;
   itcomments: string;
+  // Each stage's decision time, Nairobi text (decidedAtSql); null until decided
+  hoddecidedat: string | null;
+  itdecidedat: string | null;
 }
 
 export const ITDataQuery = `
@@ -40,7 +44,9 @@ export const ITDataQuery = `
   hod_approver_comments AS hodcomments,
   it_approver_name AS itapprover,
   it_approver_status AS itapprovalstatus,
-  it_approver_comments AS itcomments
+  it_approver_comments AS itcomments,
+  ${decidedAtSql("hod_approval_date")} AS hoddecidedat,
+  ${decidedAtSql("it_approval_date")} AS itdecidedat
   FROM it_requisitions WHERE request_id = $1
 `;
 
