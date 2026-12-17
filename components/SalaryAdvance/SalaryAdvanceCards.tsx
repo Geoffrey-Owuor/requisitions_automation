@@ -1,8 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Repeat,
-  FileDigit,
   Activity,
   Layers,
   BadgeCent,
@@ -21,7 +19,9 @@ const DefaultCardCounts: SalaryAdvanceCounts = {
   declined: 0,
   oneoff: 0,
   continuous: 0,
-  pendingExport: 0,
+  nextExport: 0,
+  unexported: 0,
+  standing: 0,
   altered: 0,
   increasePending: 0,
 };
@@ -98,6 +98,26 @@ function CardHeader({
         </p>
       </div>
       {aside}
+    </div>
+  );
+}
+
+// A card's headline figure, at the right of its header.
+function HeaderTotal({
+  value,
+  label,
+  title,
+}: {
+  value: number;
+  label: string;
+  title?: string;
+}) {
+  return (
+    <div className="shrink-0 text-right" title={title}>
+      <p className="text-xl leading-none font-bold text-slate-800 tabular-nums">
+        {maxCount(value)}
+      </p>
+      <p className="mt-1 text-[11px] text-gray-400">{label}</p>
     </div>
   );
 }
@@ -189,14 +209,7 @@ export default function SalaryAdvanceCards() {
             iconClass="bg-blue-50 text-blue-600"
             title="Status Breakdown"
             subtitle="Workflow State"
-            aside={
-              <div className="shrink-0 text-right">
-                <p className="text-xl leading-none font-bold text-slate-800 tabular-nums">
-                  {maxCount(counts.total)}
-                </p>
-                <p className="mt-1 text-[11px] text-gray-400">total</p>
-              </div>
-            }
+            aside={<HeaderTotal value={counts.total} label="total" />}
           />
           <div className="mt-auto grid grid-cols-3 gap-2">
             <Tile label="Pending" value={counts.pending} tone="amber" />
@@ -205,38 +218,52 @@ export default function SalaryAdvanceCards() {
           </div>
         </div>
 
-        {/* Request types */}
+        {/* Request types, and how many were changed after submission */}
         <div className={CARD}>
           <CardHeader
             icon={Layers}
             iconClass="bg-purple-50 text-purple-600"
-            title="Request Types"
-            subtitle="Category"
-          />
-          <div className="mt-auto grid grid-cols-2 gap-2">
-            <Tile label="One-Off" value={counts.oneoff} icon={FileDigit} />
-            <Tile label="Continuous" value={counts.continuous} icon={Repeat} />
-          </div>
-        </div>
-
-        {/* Export & alterations */}
-        <div className={`${CARD} ${LAST_CARD_SPAN}`}>
-          <CardHeader
-            icon={SendHorizontal}
-            iconClass="bg-red-50 text-red-500"
-            title="Export & Alterations"
-            subtitle="Reporting State"
+            title="Requests"
+            subtitle="Type & Changes"
           />
           <div className="mt-auto grid grid-cols-3 gap-2">
-            <Tile
-              label="Unexported"
-              value={counts.pendingExport}
-              title="Requests the next export will include"
-            />
+            <Tile label="One-Off" value={counts.oneoff} />
+            <Tile label="Continuous" value={counts.continuous} />
             <Tile
               label="Altered"
               value={counts.altered}
               tone="violet"
+              title="Requests with at least one alteration on record"
+            />
+          </div>
+        </div>
+
+        {/* What the next scheduled export sends. New and Standing never
+            overlap, so they add up to the header total. */}
+        <div className={`${CARD} ${LAST_CARD_SPAN}`}>
+          <CardHeader
+            icon={SendHorizontal}
+            iconClass="bg-red-50 text-red-500"
+            title="Next Export"
+            subtitle="Reporting State"
+            aside={
+              <HeaderTotal
+                value={counts.nextExport}
+                label="in next export"
+                title="Requests the next scheduled export will include"
+              />
+            }
+          />
+          <div className="mt-auto grid grid-cols-3 gap-2">
+            <Tile
+              label="New"
+              value={counts.unexported}
+              title="Requests not yet in any export or reviewed by HR"
+            />
+            <Tile
+              label="Standing"
+              value={counts.standing}
+              title="Active continuous requests already exported, repeated in every export as a monthly deduction reminder"
             />
             <Tile
               label="Increases"
