@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { sendEmail } from "./EmailService";
 import { AccessRequisitionTemplate } from "@/utils/templates/AccessRequisitionTemplate";
 import { config } from "@/lib/config";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 
 export interface AccessMailTemplateValues {
   datesubmitted: string;
@@ -21,6 +22,9 @@ export interface AccessMailTemplateValues {
   securityapprover: string;
   securityapprovalstatus: string;
   securitycomments: string;
+  // Each stage's decision time, Nairobi text (decidedAtSql); null until decided
+  hoddecidedat: string | null;
+  securitydecidedat: string | null;
   termsversion: number;
   termsacceptedat: string;
 }
@@ -42,6 +46,8 @@ export const AccessDataQuery = `
    security_approver_name AS securityapprover,
    security_approver_status AS securityapprovalstatus,
    security_approver_comments AS securitycomments,
+   ${decidedAtSql("hod_approval_date")} AS hoddecidedat,
+   ${decidedAtSql("security_approval_date")} AS securitydecidedat,
    terms_version AS termsversion,
    terms_accepted_at AS termsacceptedat
    FROM access_requisitions WHERE request_id = $1

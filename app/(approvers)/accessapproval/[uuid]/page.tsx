@@ -8,6 +8,7 @@ import AccessApprovalModal, {
   AccessRequisitionData,
 } from "@/components/Approvers/AccessApprovers/AccessApprovalModal";
 import { PreviousApproval } from "@/components/Approvers/PreviousApprovalsSection";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 import NotFoundRequest from "@/components/Approvers/TravelApprovers/NotFoundRequest";
 import NotAssignedHod from "@/components/Approvers/NotAssignedHod";
 import StageNotReached from "@/components/Approvers/StageNotReached";
@@ -89,7 +90,8 @@ const ApprovalPageContent = async ({
           terms_version, terms_accepted_at,
           ${stage}_approver_name AS approver_name,
           ${stage}_approver_status AS approval_status,
-          hod_approver_name, hod_approver_status, hod_approver_comments
+          hod_approver_name, hod_approver_status, hod_approver_comments,
+          ${decidedAtSql("hod_approval_date")} AS hod_decided_at
           FROM access_requisitions WHERE request_id = $1
           `;
 
@@ -129,6 +131,7 @@ const ApprovalPageContent = async ({
             approverName: requestData.hod_approver_name,
             status: requestData.hod_approver_status,
             comments: requestData.hod_approver_comments,
+            decidedAt: requestData.hod_decided_at,
           },
         ]
       : [];

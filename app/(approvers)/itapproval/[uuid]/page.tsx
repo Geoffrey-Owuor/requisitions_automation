@@ -12,6 +12,7 @@ import ITApprovalModal, {
   ITRequisitionData,
 } from "@/components/Approvers/ITApprovers/ITApprovalModal";
 import { PreviousApproval } from "@/components/Approvers/PreviousApprovalsSection";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 import { isValidItStage, IT_STAGE_LABELS } from "@/public/assets";
 
 type ApprovalPageProps = {
@@ -89,7 +90,8 @@ const ApprovalPageContent = async ({
           date_joining, 
           ${stage}_approver_name AS approver_name,
           ${stage}_approver_status AS approval_status,
-          hod_approver_name, hod_approver_status, hod_approver_comments
+          hod_approver_name, hod_approver_status, hod_approver_comments,
+          ${decidedAtSql("hod_approval_date")} AS hod_decided_at
           FROM it_requisitions WHERE request_id = $1
           `;
 
@@ -129,6 +131,7 @@ const ApprovalPageContent = async ({
             approverName: requestData.hod_approver_name,
             status: requestData.hod_approver_status,
             comments: requestData.hod_approver_comments,
+            decidedAt: requestData.hod_decided_at,
           },
         ]
       : [];

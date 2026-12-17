@@ -8,6 +8,7 @@ import {
   EmployeeAmendmentValues,
 } from "@/lib/employeeAmendment";
 import { config } from "@/lib/config";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 
 export interface EmployeeAttachmentValues {
   attachmentid: string;
@@ -52,6 +53,11 @@ export interface EmployeeEmailDataValues {
   hrapprover: string;
   hremail: string;
   hrcomments: string;
+  // Each stage's decision time, Nairobi text (decidedAtSql); null until decided
+  hoddecidedat: string | null;
+  retaildirectordecidedat: string | null;
+  directordecidedat: string | null;
+  hrdecidedat: string | null;
   // HOD -> Retail Director -> HR -> CEO when true, else the original order
   // with HR last (lib/employeeApprovalOrder.ts)
   hrbeforedirector: boolean;
@@ -87,6 +93,10 @@ export const employeeDataQuery = `
        employee_hr_approver AS hrapprover,
        employee_hr_email AS hremail,
        employee_hr_comments AS hrcomments,
+       ${decidedAtSql("employee_hod_approval_date")} AS hoddecidedat,
+       ${decidedAtSql("employee_retail_director_approval_date")} AS retaildirectordecidedat,
+       ${decidedAtSql("employee_director_approval_date")} AS directordecidedat,
+       ${decidedAtSql("employee_hr_approval_date")} AS hrdecidedat,
        hr_before_director AS hrbeforedirector,
        amendment_count AS amendmentcount,
        imported_at IS NOT NULL AS imported,
@@ -136,10 +146,9 @@ type EmployeeHeaderRow = Omit<
 export const getEmployeeEmailData = cache(async (requestId: string) => {
   const [headerResult, positions, attachments, amendments] = await Promise.all([
     query<EmployeeHeaderRow>(employeeDataQuery, [requestId]),
-    query<Omit<EmployeePositionValues, "attachments">>(
-      employeePositionsQuery,
-      [requestId],
-    ),
+    query<Omit<EmployeePositionValues, "attachments">>(employeePositionsQuery, [
+      requestId,
+    ]),
     query<EmployeeAttachmentValues>(employeeAttachmentsQuery, [requestId]),
     query<EmployeeAmendmentValues>(employeeAmendmentsQuery, [requestId]),
   ]);

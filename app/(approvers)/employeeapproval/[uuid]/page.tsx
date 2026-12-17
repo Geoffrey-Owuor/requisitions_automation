@@ -4,6 +4,7 @@ import { query } from "@/lib/db";
 import { isUuid } from "@/lib/uuid";
 import EmployeeApprovalModal from "@/components/Approvers/EmployeeApprovers/EmployeeApprovalModal";
 import { PreviousApproval } from "@/components/Approvers/PreviousApprovalsSection";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 import AlreadyProcessed from "@/components/Approvers/TravelApprovers/AlreadyProcessed";
 import InvalidToken from "@/components/Approvers/TravelApprovers/InvalidToken";
 import NotFoundRequest from "@/components/Approvers/TravelApprovers/NotFoundRequest";
@@ -110,6 +111,10 @@ const ApprovalPageContent = async ({
         employee_director_approver, employee_director_approval_status,
         employee_director_comments,
         employee_hr_approver, employee_hr_approval_status, employee_hr_comments,
+        ${decidedAtSql("employee_hod_approval_date")} AS employee_hod_decided_at,
+        ${decidedAtSql("employee_retail_director_approval_date")} AS employee_retail_director_decided_at,
+        ${decidedAtSql("employee_director_approval_date")} AS employee_director_decided_at,
+        ${decidedAtSql("employee_hr_approval_date")} AS employee_hr_decided_at,
         hr_before_director, amendment_count
         FROM employee_requisitions
         WHERE request_id = $1
@@ -149,12 +154,15 @@ const ApprovalPageContent = async ({
   const order = employeeStageOrder(chain.hrBeforeDirector);
   const previousApprovals: PreviousApproval[] = order
     .slice(0, order.indexOf(stage))
-    .filter((earlier) => earlier !== "retail_director" || hasRetailDirectorStage)
+    .filter(
+      (earlier) => earlier !== "retail_director" || hasRetailDirectorStage,
+    )
     .map((earlier) => ({
       label: EMPLOYEE_STAGE_LABELS[earlier],
       approverName: requestData[`employee_${earlier}_approver`],
       status: requestData[`employee_${earlier}_approval_status`],
       comments: requestData[`employee_${earlier}_comments`],
+      decidedAt: requestData[`employee_${earlier}_decided_at`],
     }));
 
   const positionsResult = await query(

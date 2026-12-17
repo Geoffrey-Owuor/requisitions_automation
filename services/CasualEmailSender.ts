@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { CasualRequisitionTemplate } from "@/utils/templates/CasualRequisitionTemplate";
 import { sendEmail } from "./EmailService";
 import { config } from "@/lib/config";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 
 export interface CasualSectionValues {
   sectionname: string;
@@ -76,6 +77,9 @@ export interface CasualEmailDataValues {
   hrapprover: string;
   hremail: string;
   hrcomments: string;
+  // Each stage's decision time, Nairobi text (decidedAtSql); null until decided
+  hoddecidedat: string | null;
+  hrdecidedat: string | null;
   amendmentcount: number;
   lastamendedat: string | null;
   sections: CasualSectionValues[];
@@ -101,6 +105,8 @@ export const casualDataQuery = `
        casual_hr_approver AS hrapprover,
        casual_hr_email AS hremail,
        casual_hr_comments AS hrcomments,
+       ${decidedAtSql("casual_hod_approval_date")} AS hoddecidedat,
+       ${decidedAtSql("casual_hr_approval_date")} AS hrdecidedat,
        amendment_count AS amendmentcount,
        last_amended_at AS lastamendedat
        FROM casual_requisitions WHERE request_id = $1

@@ -11,6 +11,7 @@ import {
   travelAmendmentsQuery,
 } from "@/lib/travelAmendment";
 import { config } from "@/lib/config";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 
 export interface EmailDataValues {
   emailaddress: string;
@@ -45,6 +46,10 @@ export interface EmailDataValues {
   hodapprovalstatus: string;
   hrapprovalstatus: string;
   directorapprovalstatus: string;
+  // Each stage's decision time, Nairobi text (decidedAtSql); null until decided
+  hoddecidedat: string | null;
+  hrdecidedat: string | null;
+  directordecidedat: string | null;
   engineeringjobs: string;
   pushbacks: TravelPushbackValues[];
   amendments: TravelAmendmentValues[];
@@ -82,6 +87,9 @@ export const travelDataQuery = `
        travel_director_approver AS directorapprover,
        travel_director_email AS directoremail,
        travel_director_comments AS directorcomments,
+       ${decidedAtSql("travel_hod_approval_date")} AS hoddecidedat,
+       ${decidedAtSql("travel_hr_approval_date")} AS hrdecidedat,
+       ${decidedAtSql("travel_director_approval_date")} AS directordecidedat,
        engineering_jobs AS engineeringjobs
        FROM travel_requisitions WHERE request_id = $1
 `;

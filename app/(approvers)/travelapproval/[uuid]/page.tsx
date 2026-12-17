@@ -4,6 +4,7 @@ import { query } from "@/lib/db";
 import { isUuid } from "@/lib/uuid";
 import TravelApprovalModal from "@/components/Approvers/TravelApprovers/TravelApprovalModal";
 import { PreviousApproval } from "@/components/Approvers/PreviousApprovalsSection";
+import { decidedAtSql } from "@/lib/approvalDecisionSql";
 import AlreadyProcessed from "@/components/Approvers/TravelApprovers/AlreadyProcessed";
 import InvalidToken from "@/components/Approvers/TravelApprovers/InvalidToken";
 import NotFoundRequest from "@/components/Approvers/TravelApprovers/NotFoundRequest";
@@ -118,6 +119,8 @@ const ApprovalPageContent = async ({
         engineering_jobs,
         travel_hod_approver, travel_hod_approval_status, travel_hod_comments,
         travel_hr_approver, travel_hr_approval_status, travel_hr_comments,
+        ${decidedAtSql("travel_hod_approval_date")} AS travel_hod_decided_at,
+        ${decidedAtSql("travel_hr_approval_date")} AS travel_hr_decided_at,
         travel_hr_pushback_count, amendment_count,
         ${PUSHBACK_WINDOW_SQL} AS within_pushback_window
         FROM travel_requisitions
@@ -185,6 +188,7 @@ const ApprovalPageContent = async ({
       approverName: requestData.travel_hod_approver,
       status: requestData.travel_hod_approval_status,
       comments: requestData.travel_hod_comments,
+      decidedAt: requestData.travel_hod_decided_at,
     });
   }
   if (stage === "director") {
@@ -193,6 +197,7 @@ const ApprovalPageContent = async ({
       approverName: requestData.travel_hr_approver,
       status: requestData.travel_hr_approval_status,
       comments: requestData.travel_hr_comments,
+      decidedAt: requestData.travel_hr_decided_at,
     });
   }
 
